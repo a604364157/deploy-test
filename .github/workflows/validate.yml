@@ -1,0 +1,40 @@
+name: Validate
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.5.7
+          terraform_wrapper: false
+      - run: bash -n tests/validate.sh && bash tests/validate.sh
+      - run: |
+          set -eu
+          test -s LICENSE
+          test -s SECURITY.md
+          test -s CHANGELOG.md
+          if git ls-files | grep -E '(^|/)(\.terraform/|\.terraform\.lock\.hcl$)|\.tfstate|\.tfplan|\.tfvars(\.json)?$'; then
+            exit 1
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for folder in (Path('.'), Path('examples/basic'), Path('examples/complete')):
+              for name in ('README.md', 'README.zh-CN.md'):
+                  path = folder / name
+                  text = path.read_text()
+                  sections = re.findall(r'^## (\d+)\.', text, re.M)
+                  assert list(map(int, sections)) == list(range(1, 10)), path
+                  overview = re.search(r'^## 1\..*?\n(.*?)^## 2\.', text, re.S | re.M)[1].strip()
+                  assert overview and '\n\n' not in overview and len(overview) <= 512, path
+          source = Path('tests/lifecycle/main.tf').read_text()
+          assert re.search(r'^\s*source\s*=\s*"\.\./\.\."$', source, re.M)
+          assert not re.search(r'^\s*version\s*=', source, re.M)
+          PY

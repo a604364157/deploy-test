@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and fill in values for the approved test ECS.
+# region             = ""
+# project_name       = ""
+# target_resource_id = ""
+bandwidth_mbps       = 1
+billing_mode         = "pay_by_bandwidth"
+remediation_strategy = "create_and_bind"
+eip_name             = "ecs-eip-test"
+tags                 = { purpose = "remediation-test" }
+# Pass deployment_phase on the CLI as shown in the README.

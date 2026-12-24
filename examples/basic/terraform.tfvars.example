@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars and fill in values for the approved test ECS.
+# region             = ""
+# project_name       = ""
+# target_resource_id = ""
+bandwidth_mbps = 1
+billing_mode   = "pay_by_traffic"
+# Pass deployment_phase on the CLI as shown in the README.
