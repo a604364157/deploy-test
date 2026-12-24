@@ -51,7 +51,7 @@ base=(-var "target_resource_id=$target" -var project_name=fixture -var bandwidth
 plan=(-refresh=false -input=false -lock=false -no-color)
 for dir in . examples/basic examples/complete tests/lifecycle; do
   case "$dir" in
-    .) vars=(); address=volcenginecc_vpc_eip.eip ;;
+    .) vars=(-var cloud_control_endpoint=https://127.0.0.1:1); address=volcenginecc_vpc_eip.eip ;;
     *) vars=(-var region=cn-beijing); address=module.remediation.volcenginecc_vpc_eip.eip ;;
   esac
   tf_run -chdir="$dir" init -backend=false -input=false -no-color
@@ -74,7 +74,7 @@ fi
 expect_invalid() {
   local message=$1
   shift
-  if tf_run plan "${plan[@]}" "${base[@]}" -var deployment_phase=allocate "$@" >"$scratch/negative.log" 2>&1; then
+  if tf_run plan "${plan[@]}" "${base[@]}" -var deployment_phase=allocate -var cloud_control_endpoint=https://127.0.0.1:1 "$@" >"$scratch/negative.log" 2>&1; then
     cat "$scratch/negative.log" >&2
     echo "Unexpected successful plan: $message" >&2
     exit 1

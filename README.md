@@ -12,6 +12,7 @@ Allocate a standard public IP for an existing ECS instance, then bind it to the 
 module "remediation" {
   source = "./path-to-module"
 
+  region             = var.region
   deployment_phase   = var.deployment_phase
   target_resource_id = var.target_resource_id
   project_name       = var.project_name
@@ -19,13 +20,7 @@ module "remediation" {
   billing_mode       = "pay_by_traffic"
 }
 ```
-Set the provider version, variables and durable backend in the calling root. Use the region of the existing ECS. Supply credentials through the runtime (`VOLCENGINE_ACCESS_KEY` / `VOLCENGINE_SECRET_KEY` or `VOLCENGINE_PROFILE`).
-
-```hcl
-provider "volcenginecc" {
-  region = var.region
-}
-```
+The module configures its provider. Use the existing ECS region; when `region` is omitted, the provider uses `VOLCENGINE_REGION`. Direct root deployment defaults to the BOE Cloud Control endpoint. Set `cloud_control_endpoint = null` to use the provider's endpoint selection, or set an explicit endpoint. Configure the durable backend in the deployment root and supply credentials through runtime environment variables or `VOLCENGINE_PROFILE`.
 
 ## 3. Examples
 
@@ -57,6 +52,8 @@ Both published examples pin the candidate Registry release `1.0.0`. Direct initi
 
 | Name | Type | Default | Required in create mode | Description |
 | --- | --- | --- | --- | --- |
+| `region` | string | `null` | No | Target ECS region; null uses `VOLCENGINE_REGION`. |
+| `cloud_control_endpoint` | string | `cloudcontrol.cn-guilin-boe.volcengineapi-test.com` | No | Cloud Control endpoint; null leaves selection to the provider. |
 | `remediation_strategy` | string | `create_and_bind` | No | Fixed remediation strategy. |
 | `deployment_phase` | string | — | Yes | Required. Run `allocate`, then set `bind` after State is saved. |
 | `target_resource_id` | string | — | Yes | Required. Existing ECS ID; keep it fixed for the stack. |

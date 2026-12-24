@@ -12,6 +12,7 @@
 module "remediation" {
   source = "./path-to-module"
 
+  region             = var.region
   deployment_phase   = var.deployment_phase
   target_resource_id = var.target_resource_id
   project_name       = var.project_name
@@ -19,13 +20,7 @@ module "remediation" {
   billing_mode       = "pay_by_traffic"
 }
 ```
-在调用方 root 声明 Provider 版本、变量及持久 backend，地域与原 ECS 相同。凭据由执行环境提供（`VOLCENGINE_ACCESS_KEY` / `VOLCENGINE_SECRET_KEY` 或 `VOLCENGINE_PROFILE`），无需写进 HCL。
-
-```hcl
-provider "volcenginecc" {
-  region = var.region
-}
-```
+模块配置 Provider，`region` 填原 ECS 地域，省略时读取 `VOLCENGINE_REGION`。直接部署仓库根目录时，Cloud Control 默认走 BOE。设 `cloud_control_endpoint = null` 可交由 Provider 选择端点，也可显式传入其他端点。持久 backend 在部署根目录配置，凭据由运行环境或 `VOLCENGINE_PROFILE` 提供。
 
 ## 3. 示例（Examples）
 
@@ -57,6 +52,8 @@ provider "volcenginecc" {
 
 | 名称 | 类型 | 默认值 | 创建模式下是否必填 | 说明 |
 | --- | --- | --- | --- | --- |
+| `region` | string | `null` | 否 | 原 ECS 地域；为空时读取 `VOLCENGINE_REGION`。 |
+| `cloud_control_endpoint` | string | `cloudcontrol.cn-guilin-boe.volcengineapi-test.com` | 否 | Cloud Control 端点；为空时由 Provider 选择。 |
 | `remediation_strategy` | string | `create_and_bind` | 否 | 固定修正策略。 |
 | `deployment_phase` | string | — | 是 | 必填。先 `allocate`，保存 State 后改为 `bind`。 |
 | `target_resource_id` | string | — | 是 | 必填。现有 ECS ID；同一栈保持不变。 |

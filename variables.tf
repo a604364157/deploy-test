@@ -1,3 +1,19 @@
+variable "region" {
+  description = "Provider region of the target ECS; null uses VOLCENGINE_REGION."
+  type        = string
+  default     = null
+}
+
+variable "cloud_control_endpoint" {
+  description = "Cloud Control endpoint. Defaults to BOE for direct root deployment; null leaves endpoint selection to the provider."
+  type        = string
+  default     = "cloudcontrol.cn-guilin-boe.volcengineapi-test.com"
+  validation {
+    condition     = var.cloud_control_endpoint == null || try(length(trimspace(var.cloud_control_endpoint)) > 0 && trimspace(var.cloud_control_endpoint) == var.cloud_control_endpoint, false)
+    error_message = "cloud_control_endpoint must be null or a nonempty endpoint without surrounding whitespace."
+  }
+}
+
 variable "remediation_strategy" {
   description = "Fixed remediation strategy; only create_and_bind is allowed."
   type        = string
