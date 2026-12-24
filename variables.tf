@@ -1,3 +1,15 @@
+variable "cloud_control_endpoint" {
+  description = "Cloud Control endpoint for this deployment. Set null to use the Provider default."
+  type        = string
+  default     = "cloudcontrol.cn-guilin-boe.volcengineapi-test.com"
+}
+
+variable "region" {
+  description = "Provider region override; null uses the execution environment."
+  type        = string
+  default     = null
+}
+
 variable "remediation_strategy" {
   description = "Fixed remediation mode: disable."
   type        = string

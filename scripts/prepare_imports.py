@@ -8,6 +8,8 @@ from pathlib import Path
 TYPE = "volcenginecc_iam_accesskey"
 PREFIX = f"module.remediation.{TYPE}.existing["
 LOCK = "module.remediation.terraform_data.identity"
+ROOT_PREFIX = f"{TYPE}.existing["
+ROOT_LOCK = "terraform_data.identity"
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 READ_METADATA = {"created_time", "updated_time", "last_login_date", "request_time"}
 
@@ -17,8 +19,8 @@ def need(ok, message):
         raise ValueError(message)
 
 
-def address(key):
-    return PREFIX + json.dumps(key) + "]"
+def address(key, root=False):
+    return (ROOT_PREFIX if root else PREFIX) + json.dumps(key) + "]"
 
 
 def normalize(values):
@@ -32,7 +34,7 @@ def normalize(values):
     return {**values, **fixed}
 
 
-def prepare(values, inventory):
+def prepare(values, inventory, root=False):
     need(values.get("remediation_strategy", "disable") == "disable", "Only disable is allowed.")
     principal = values.get("principal_type")
     need(principal in ("account", "user"), "Invalid principal_type.")
@@ -69,10 +71,10 @@ def prepare(values, inventory):
     for item in bindings:
         ak, owner, addr = (item.get(k) for k in ("access_key_id", "stack_id", "address"))
         need(all(isinstance(v, str) and v.strip() for v in (ak, owner, addr)), "Invalid State binding.")
-        if owner == stack and addr.startswith(PREFIX):
-            need(ak in keys and addr == address(ak), "Target removed or existing address does not match; hand off State first.")
+        if owner == stack and addr.startswith((PREFIX, ROOT_PREFIX)):
+            need(ak in keys and addr == address(ak, root), "Target removed or existing address does not match; hand off State first.")
         if ak in keys:
-            need(owner == stack and addr == address(ak) and ak not in existing, "Ownership conflict or duplicate binding.")
+            need(owner == stack and addr == address(ak, root) and ak not in existing, "Ownership conflict or duplicate binding.")
             existing.add(ak)
     for key in keys:
         row = records.get(key) or {}
@@ -86,18 +88,19 @@ def prepare(values, inventory):
     imports = values.get("import_ids", {})
     need(isinstance(imports, dict) and imports == {k: k for k in unbound},
          "import_ids must map only the unbound target IDs to their identical Provider IDs.")
-    return {address(k): k for k in sorted(unbound)}
+    return {address(k, root): k for k in sorted(unbound)}
 
 
 def render(imports):
     return "\n".join(f"import {{\n  to = {addr}\n  id = {json.dumps(key)}\n}}\n" for addr, key in imports.items())
 
 
-def check(values, inventory, plan):
-    expected_imports = prepare(values, inventory)
+def check(values, inventory, plan, root=False):
+    expected_imports = prepare(values, inventory, root)
     need(plan.get("terraform_version") == "1.5.7" and not plan.get("errored")
          and not plan.get("resource_drift"), "Refuse errored, drifted, or wrong-version plans.")
-    keys = {address(k): k for k in values["target_access_key_ids"]}
+    keys = {address(k, root): k for k in values["target_access_key_ids"]}
+    lock = ROOT_LOCK if root else LOCK
     changes = plan.get("resource_changes")
     need(isinstance(changes, list), "Missing saved plan resource changes.")
     seen = set()
@@ -106,7 +109,7 @@ def check(values, inventory, plan):
         actions = change.get("actions")
         need(addr not in seen and item.get("mode") == "managed", "Unexpected plan record.")
         seen.add(addr)
-        if addr == LOCK:
+        if addr == lock:
             need(item.get("type") == "terraform_data" and actions in (["create"], ["no-op"])
                  and not change.get("importing") and (change.get("after") or {}).get("input") == inventory["identity"]
                  and (actions == ["create"] or (change.get("before") or {}).get("input") == inventory["identity"]),
@@ -132,7 +135,7 @@ def check(values, inventory, plan):
         need(not any(before.get(f) != after.get(f) or unknown.get(f)
                      for f in (set(before) | set(after) | set(unknown)) - READ_METADATA - {"status"}),
              "Saved plan changes an unrelated access key attribute.")
-    need(set(keys) <= seen and LOCK in seen, "Saved plan is missing target instances or its identity lock.")
+    need(set(keys) <= seen and lock in seen, "Saved plan is missing target instances or its identity lock.")
 
 
 def main():
@@ -142,17 +145,18 @@ def main():
     parser.add_argument("inventory", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--plan-json", type=Path)
+    parser.add_argument("--root", action="store_true", help="Use direct repository-root Terraform resource addresses.")
     args = parser.parse_args()
     try:
         values = normalize(json.loads(args.inputs.read_text()))
         inventory = json.loads(args.inventory.read_text())
         if args.operation == "check-plan":
             need(args.plan_json is not None and args.out is None, "Use --plan-json for check-plan.")
-            check(values, inventory, json.loads(args.plan_json.read_text()))
+            check(values, inventory, json.loads(args.plan_json.read_text()), args.root)
             print("Saved plan passed the existing-key gate.")
         else:
             need(args.plan_json is None, "Use --out or stdout for render.")
-            blocks = render(prepare(values, inventory))
+            blocks = render(prepare(values, inventory, args.root))
             if args.out is not None:
                 need(args.out.name == "imports.tf", "Output must be caller-root imports.tf.")
                 with args.out.open("x", encoding="utf-8") as out:

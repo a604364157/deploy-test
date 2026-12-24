@@ -97,8 +97,18 @@ root_check = {key: root_check[key] for key in (
     "principal_type", "account_id", "target_resource_id", "target_access_key_ids", "unused_days", "management_mode")}
 write_json(copy_path / "fixture.tfvars.json", root_check)
 text = terraform(copy_path, "plan", "-refresh=false", "-input=false", "-no-color",
-                 "-var-file=fixture.tfvars.json")
+                 "-var-file=fixture.tfvars.json", "-out=fixture.tfplan")
 assert "fixture-key-a" in text and "selected_strategy" in text
+root_values, root_inventory = (read_json(fixtures[0] / x) for x in ("inputs.example.json", "inventory.example.json"))
+root_values = normalize(root_values)
+root_imports = prepare(root_values, root_inventory, root=True)
+assert root_imports == {'volcenginecc_iam_accesskey.existing["fixture-key-a"]': "fixture-key-a"}
+root_plan = json.loads(terraform(copy_path, "show", "-json", "fixture.tfplan"))
+bad("missing imports at repository root", lambda: check(root_values, root_inventory, root_plan, root=True), "Only import")
+root_import_file = copy_path / "imports.tf"
+root_import_file.write_text(render(root_imports))
+terraform(copy_path, "validate", "-no-color")
+root_import_file.unlink()
 for example in fixtures[:2]:
     vals, inv = (read_json(example / x) for x in ("inputs.example.json", "inventory.example.json"))
     write_json(example / "fixture.tfvars.json", vals)
@@ -170,6 +180,11 @@ for item in synthetic_import["resource_changes"]:
     if item["type"] == TYPE:
         item["change"]["importing"] = {"id": item["change"]["before"]["id"]}
 check(adopt, inv_adopt, synthetic_import)
+direct_plan = copy.deepcopy(synthetic_import)
+for item in direct_plan["resource_changes"]:
+    item["address"] = item["address"].removeprefix("module.remediation.")
+check(adopt, inv_adopt, direct_plan, root=True)
+bad("wrong plan entry point", lambda: check(adopt, inv_adopt, direct_plan), "Only import")
 broken = copy.deepcopy(synthetic_import)
 next(rc for rc in broken["resource_changes"] if rc["type"] == TYPE)["change"]["importing"] = {"id": "fixture-nontarget"}
 bad("different import ID", lambda: check(adopt, inv_adopt, broken), "import ID")

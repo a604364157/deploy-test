@@ -10,12 +10,12 @@
 
 使用以下 Registry 地址和版本调用 Module。调用方还需固定 Provider 版本、配置 backend，并在执行环境提供认证。完整步骤见 basic 示例。
 
-```hcl
-provider "volcenginecc" {
-  region = var.region
-}
+InfraManager 可以直接使用仓库根目录 `/`。`cloud_control_endpoint` 默认指向 BOE。根目录首次导入和保存计划校验都要给 `scripts/prepare_imports.py` 加 `--root`，使用无 `module.remediation.` 前缀的地址。脚本使用核实过的资源清单；只应用通过校验的同一份保存计划。已有 State 必须沿用原入口。
 
+```hcl
 module "remediation" {
+  region                 = var.region
+  cloud_control_endpoint = var.cloud_control_endpoint
   source  = "terraform-volcenginecc-modules/idle-access-key-cleanup/volcenginecc"
   version = "1.0.0"
   principal_type        = "account"
@@ -57,6 +57,8 @@ module "remediation" {
 
 | 名称 | 类型 | 默认值 | 创建模式下是否必填 | 说明 |
 | --- | --- | --- | --- | --- |
+| `cloud_control_endpoint` | `string` | `"cloudcontrol.cn-guilin-boe.volcengineapi-test.com"` | 否 | Cloud Control 端点；传 `null` 使用 Provider 默认行为。 |
+| `region` | `string` | `null` | 否 | Provider 地域；省略时使用运行环境。 |
 | `account_id` | `string` | 无 | 无创建模式；本流程必填 | 目标归属的账号 ID；必须核对执行身份。 |
 | `target_resource_id` | `string` | 无 | 无创建模式；本流程必填 | Config 审计父对象 ID，用于身份锁定；不用于 AK 导入。 |
 | `unused_days` | `number` | 无 | 无创建模式；本流程必填 | 实际 Config 阈值，正整数；主账号取 `MaxUnusedDays`，子用户取 `UnusedDays`。 |

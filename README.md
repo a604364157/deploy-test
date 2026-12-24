@@ -10,12 +10,12 @@ Disable existing keys identified by Config for one primary account or one IAM us
 
 Use the Registry address and version below. Pin the Provider version, configure a backend and provide credentials through the execution environment. See the basic example for the full sequence.
 
-```hcl
-provider "volcenginecc" {
-  region = var.region
-}
+InfraManager can use repository root `/` directly. `cloud_control_endpoint` defaults to BOE. Run `scripts/prepare_imports.py` with `--root` for both import preparation and saved-plan verification. This uses addresses without the `module.remediation.` prefix. Supply a verified inventory and apply only the saved plan that passed the check. Keep the original entry point for existing State.
 
+```hcl
 module "remediation" {
+  region                 = var.region
+  cloud_control_endpoint = var.cloud_control_endpoint
   source  = "terraform-volcenginecc-modules/idle-access-key-cleanup/volcenginecc"
   version = "1.0.0"
   principal_type        = "account"
@@ -57,6 +57,8 @@ module "remediation" {
 
 | Name | Type | Default | Required in create mode | Description |
 | --- | --- | --- | --- | --- |
+| `cloud_control_endpoint` | `string` | `"cloudcontrol.cn-guilin-boe.volcengineapi-test.com"` | No | Cloud Control endpoint; pass `null` for the Provider default. |
+| `region` | `string` | `null` | No | Provider region; if omitted, use the runtime environment. |
 | `account_id` | `string` | None | No create mode; required here | Owning account ID; verify it against the execution identity. |
 | `target_resource_id` | `string` | None | No create mode; required here | Config audit parent ID, used to lock the stack identity. It is not an AK import ID. |
 | `unused_days` | `number` | None | No create mode; required here | Positive threshold from the installed Config rule: `MaxUnusedDays` for accounts or `UnusedDays` for users. |
