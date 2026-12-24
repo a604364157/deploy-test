@@ -1,0 +1,10 @@
+{
+  "region": "cn-beijing",
+  "account_id": "example-account",
+  "target_resource_id": "example-account-resource",
+  "target_access_key_id": "fixture-key-a",
+  "unused_days": 37,
+  "import_ids": {
+    "fixture-key-a": "fixture-key-a"
+  }
+}

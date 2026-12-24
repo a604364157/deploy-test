@@ -1,0 +1,17 @@
+{
+  "region": "cn-beijing",
+  "principal_type": "user",
+  "account_id": "example-account",
+  "target_resource_id": "fixture-user-id",
+  "target_access_key_ids": [
+    "fixture-key-a",
+    "fixture-key-b"
+  ],
+  "unused_days": 37,
+  "management_mode": "adopt",
+  "import_ids": {
+    "fixture-key-a": "fixture-key-a",
+    "fixture-key-b": "fixture-key-b"
+  },
+  "user_name": "fixture-user"
+}
