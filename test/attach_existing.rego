@@ -33,6 +33,7 @@ deploy := [{
 		{"key": "target_resource_id", "value": resource_id},
 		{"key": "target_user_name", "value": user_name},
 		{"key": "region", "value": region},
+		{"key": "iam_endpoint", "value": "volcengineapi-boe-stable.byted.org"},
 		{"key": "cloud_control_endpoint", "value": "cloudcontrol.cn-guilin-boe.volcengineapi-test.com"},
 		{"key": "remediation_strategy", "value": "attach_existing"},
 		{"key": "existing_policy_name", "value": "TOSReadOnlyAccess"},

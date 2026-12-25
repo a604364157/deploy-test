@@ -44,6 +44,7 @@ terraform destroy
 | Name | Description |
 |---|---|
 | `region` | Provider region; defaults to `cn-guilin-boe`. |
+| `iam_endpoint` | IAM service hostname without `https://`. Defaults to `volcengineapi-boe-stable.byted.org` in `cn-guilin-boe`; elsewhere the provider selects the endpoint unless overridden. |
 | `target_resource_id` | Original Config audit identifier. |
 | `target_user_name` | Verified IAM UserName in the target account. |
 | `existing_policy_name` | Name of the existing policy. |

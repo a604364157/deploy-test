@@ -47,6 +47,7 @@ terraform destroy
 | Name | Description |
 |---|---|
 | `region` | Provider region; defaults to `cn-guilin-boe`. |
+| `iam_endpoint` | IAM service hostname without `https://`. Defaults to `volcengineapi-boe-stable.byted.org` in `cn-guilin-boe`; elsewhere the provider selects the endpoint unless overridden. Both BOE test rules explicitly pass the BOE host. |
 | `cloud_control_endpoint` | InfraManager input; defaults to `cloudcontrol.cn-guilin-boe.volcengineapi-test.com`. The legacy IAM Provider does not use it for IAM calls. |
 | `remediation_strategy` | Explicitly select one of the two modes. |
 | `target_resource_id` | Original Config audit identifier. |

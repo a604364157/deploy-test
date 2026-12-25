@@ -44,6 +44,7 @@ terraform destroy
 | 名称 | 说明 |
 |---|---|
 | `region` | Provider 地域，默认 `cn-guilin-boe`。 |
+| `iam_endpoint` | IAM 服务主机名，不含 `https://`。`cn-guilin-boe` 默认走 `volcengineapi-boe-stable.byted.org`；其他地域未显式指定时由 Provider 选址。 |
 | `target_resource_id` | 原审计标识。 |
 | `target_user_name` | 同账号下已核验的 IAM UserName。 |
 | `existing_policy_name` | 客户选定的已有策略名。 |

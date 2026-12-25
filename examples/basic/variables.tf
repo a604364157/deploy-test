@@ -5,6 +5,17 @@ variable "region" {
   nullable    = false
 }
 
+variable "iam_endpoint" {
+  description = "Optional IAM service hostname, without a scheme or port. Defaults to the BOE gateway in cn-guilin-boe."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.iam_endpoint == null ? true : can(regex("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+$", var.iam_endpoint))
+    error_message = "iam_endpoint must be a hostname without a scheme, port or path."
+  }
+}
+
 variable "target_resource_id" {
   description = "Original Config audit identifier, not the Provider import ID."
   type        = string
