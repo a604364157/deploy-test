@@ -36,8 +36,19 @@ python3 tests/check-layout.py
 for file in scripts/*.sh; do bash -n "$file"; done
 if command -v shellcheck >/dev/null; then shellcheck scripts/*.sh; fi
 offline fmt -check -recursive
-cp -R deploy "$work/isolated-deploy"
-for dir in . examples/basic examples/complete tests/lifecycle "$work/isolated-deploy"; do
+# Offline plans use the current checkout; the standalone source stays unchanged in the repository.
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+path = Path("examples/complete/main.tf")
+source, count = re.subn(
+    r'(^\s*source\s*=\s*)"git::[^"]+"', r'\1"../.."', path.read_text(), flags=re.M
+)
+assert count == 1
+path.write_text(source)
+PY
+for dir in . examples/basic examples/complete tests/lifecycle; do
   offline -chdir="$dir" init -backend=false -input=false -no-color
   offline -chdir="$dir" validate -no-color
 done
@@ -92,8 +103,6 @@ plan_expected root . "$attach" System "$attach" "${existing[@]}"
 plan_expected basic examples/basic "$attach" System "$region" "${existing[@]}"
 plan_expected complete-existing examples/complete "$attach" System "$region" "$attach" "${existing[@]}"
 plan_expected complete-new examples/complete "$create" Custom "$region" "$create" "${custom[@]}"
-plan_expected isolated-deploy-existing "$work/isolated-deploy" "$attach" System "$region" "$attach" "${existing[@]}"
-plan_expected isolated-deploy-new "$work/isolated-deploy" "$create" Custom "$region" "$create" "${custom[@]}"
 plan_expected fixture-custom-existing tests/lifecycle "$attach" Custom \
   "$region" "$attach" "${existing[@]}" "-var=existing_policy_type=Custom" "-var=custom_policy_document=not-json"
 plan_expected fixture-new-inactive tests/lifecycle "$create" Custom \

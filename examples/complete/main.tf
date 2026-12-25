@@ -3,7 +3,7 @@ provider "volcengine" {
 }
 
 module "remediation" {
-  source                    = "../.."
+  source                    = "git::https://github.com/a604364157/deploy-test.git?ref=b064ab99b9d29012185cf1871ac9fd9105680477"
   target_resource_id        = var.target_resource_id
   target_user_name          = var.target_user_name
   existing_policy_name      = var.existing_policy_name

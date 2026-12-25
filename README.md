@@ -32,7 +32,7 @@ provider "volcengine" {
 - basic: Existing policy mode.
 - complete: Both modes and their respective inputs.
 
-Use `/deploy` for the InfraManager `config_file_path`. That directory loads independently and supports both modes.
+Use `/examples/complete` for the InfraManager `config_file_path`. It supports both modes and requires access to the pinned GitHub module during initialization.
 
 ## 4. Requirements
 

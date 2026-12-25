@@ -8,7 +8,7 @@ Release status: `pending-cloud-validation`
 | Provider | 已在固定版本离线核对 `volcengine_iam_policy` 与 `volcengine_iam_user_policy_attachment` 的 Schema 和源码。详见 [Provider 证据](provider-evidence.md)。 |
 | 模板静态验证 | `static-validated`：Terraform 1.5.7 在无外网环境完成格式检查、四个目录的 init/validate、六个正例和十个反例 Plan。已有方式只计划一条绑定，新建方式计划策略和绑定，均无原用户变更。 |
 | Import | 正常修正不需要导入原用户、策略或关联。 |
-| InfraManager / Config | `deployment-pending`：需配置该 Provider 的加载、执行身份、事件映射、模板版本和持久 State。`test/test.rego` 仍是仅审计的样例。 |
+| InfraManager / Config | `deployment-pending`：两份测试 Rego 均指向 `/examples/complete`。仍需验证 InfraManager 下载固定 Git 模块、加载 Provider、映射事件并复用持久 State。 |
 | 云端及发布 | 未执行真实云 Plan、Apply、Destroy 或发布。 |
 
 原始 inputs 指纹匹配；测试 Rego 的 18 个合规用例均通过，且不产生部署任务。

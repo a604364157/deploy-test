@@ -8,6 +8,8 @@
 
 在本目录填入已核对的审计标识及用户名、Provider 地域和选中方式的参数。将运行凭据及持久 State 配置在调用方。Apply 前先核对 Plan 中只有本次绑定和可选的新建策略。
 
+可单独复制本目录。`terraform init` 从公开 GitHub 仓库下载指定提交的 Module。Registry 正式版本可下载后，再切换到固定版本的 Registry 地址。
+
 任选一个 `.tfvars.example` 复制为 `terraform.tfvars`，填入实参。新建方式需要填写完整 `custom_policy_document`。参阅 [State 与退出说明](../../docs/ownership.md)。
 
 在已授权的环境执行。Apply 后第二次正常 Plan 应无变化；只有明确要清理本栈对象时才执行 Destroy。

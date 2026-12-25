@@ -32,7 +32,7 @@ provider "volcengine" {
 - basic：已有策略方式。
 - complete：两种入口和各自的参数示例。
 
-InfraManager 的 `config_file_path` 请设为 `/deploy`。该目录可独立加载，也支持两种修正方式。
+InfraManager 的 `config_file_path` 请设为 `/examples/complete`。该目录支持两种修正方式，初始化时需要能下载固定在 GitHub 提交上的 Module。
 
 ## 4. 版本要求（Requirements）
 

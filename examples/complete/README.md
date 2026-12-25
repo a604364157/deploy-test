@@ -8,6 +8,8 @@ This example uses one module to select an existing policy or request creation an
 
 In this directory, set the verified audit ID and username, Provider region and inputs for the selected mode. Configure runtime credentials and persistent State in the calling root. Before applying, review that the plan only adds the attachment and, when requested, the new policy.
 
+You can copy this directory by itself. `terraform init` downloads the module from a pinned public GitHub commit. Switch to the versioned Registry source after the Registry release is available.
+
 Copy either `.tfvars.example` to `terraform.tfvars` and fill in the values. Creation requires a full `custom_policy_document`. See [State and cleanup](../../docs/ownership.md).
 
 Use an authorized environment. The normal Plan after Apply should show no changes. Run Destroy only when you intend to clean up the resources managed by this stack.
