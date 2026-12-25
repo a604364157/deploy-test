@@ -32,6 +32,8 @@ provider "volcengine" {
 - basic: Existing policy mode.
 - complete: Both modes and their respective inputs.
 
+Use `/deploy` for the InfraManager `config_file_path`. That directory loads independently and supports both modes.
+
 ## 4. Requirements
 
 | Name | Version |

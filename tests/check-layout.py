@@ -4,6 +4,10 @@ import re
 root = Path(__file__).resolve().parents[1]
 for name in ("LICENSE", "CHANGELOG.md", "docs/provider-evidence.md", "docs/real-cloud-validation.md"):
     assert (root / name).is_file(), name
+for name in ("main.tf", "variables.tf", "outputs.tf", "versions.tf"):
+    assert (root / "deploy" / name).read_bytes() == (root / name).read_bytes(), name
+for path in (root / "deploy").glob("*.tf"):
+    assert not re.search(r'^\s*module\s+"', path.read_text(), re.M), path
 for sub in (".", "examples/basic", "examples/complete", "tests/lifecycle"):
     path = root / sub
     versions = (path / "versions.tf").read_text()
