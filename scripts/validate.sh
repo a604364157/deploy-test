@@ -1,120 +1,96 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
-tf="${TF_BIN:-$(command -v terraform)}"
-mirror="$(cd "${TF_PROVIDER_MIRROR:?Set TF_PROVIDER_MIRROR to a local provider filesystem mirror}" && pwd -P)"
-tmp="$(mktemp -d)"
-trap 'rm -rf -- "$tmp"' EXIT
-mkdir -p "$tmp/home" "$tmp/check"
-export CHECKPOINT_DISABLE=1
-
-case "$(uname -s)" in
-  Darwin) isolation=(sandbox-exec -p '(version 1) (allow default) (deny network*) (allow network* (local unix-socket)) (allow network-outbound (remote unix-socket))') ;;
-  Linux)
-    if unshare --user --map-root-user --net -- true 2>/dev/null; then
-      isolation=(unshare --user --map-root-user --net --)
-    else
-      isolation=(sudo -n unshare --net --)
-      "${isolation[@]}" true || { echo "Network isolation is required" >&2; exit 1; }
-    fi ;;
-  *) echo "No supported no-network runner for this platform" >&2; exit 1 ;;
-esac
-
-python3 - "$tmp/terraform.rc" "$mirror" <<'PY'
-import json, pathlib, sys
-pathlib.Path(sys.argv[1]).write_text(
-    f'disable_checkpoint = true\nprovider_installation {{\n  filesystem_mirror {{ path = {json.dumps(sys.argv[2])} }}\n}}\n'
-)
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tf="$(command -v terraform)"
+mirror="$(cd "${1:?Usage: bash scripts/validate.sh /path/to/local/provider-mirror}" && pwd -P)"
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+mkdir "$work/home"
+cp -R "$repo" "$work/repo"
+python3 - "$work/offline.tfrc" "$mirror" <<'PY'
+import json, sys
+from pathlib import Path
+Path(sys.argv[1]).write_text("disable_checkpoint = true\nprovider_installation {\n"
+    "  filesystem_mirror {\n    path = " + json.dumps(sys.argv[2]) + "\n  }\n}\n")
 PY
-tf_offline() {
-  "${isolation[@]}" env -i HOME="$tmp/home" PATH=/usr/bin:/bin TMPDIR="$tmp" \
-    CHECKPOINT_DISABLE=1 TF_IN_AUTOMATION=1 TF_CLI_CONFIG_FILE="$tmp/terraform.rc" \
-    VOLCENGINE_ACCESS_KEY=offline-fake VOLCENGINE_SECRET_KEY=offline-fake \
-    VOLCENGINE_REGION=cn-beijing VOLCENGINE_CC_ENDPOINT=127.0.0.1:1 \
-    "$tf" "$@"
+
+isolation=()
+if [[ "$(uname -s)" == Darwin ]]; then
+  isolation=(sandbox-exec -p '(version 1) (allow default) (deny network-outbound (remote ip))')
+elif [[ "${IAM_TEST_NETWORK_ISOLATED:-}" != 1 ]]; then
+  echo "Run this check inside an isolated network namespace." >&2
+  exit 1
+fi
+
+offline() {
+  env -i PATH="$PATH" HOME="$work/home" TF_IN_AUTOMATION=1 \
+    TF_CLI_CONFIG_FILE="$work/offline.tfrc" "${isolation[@]}" "$tf" "$@"
 }
-tf_offline version -json | python3 -c 'import json,sys; assert json.load(sys.stdin)["terraform_version"] == "1.5.7"'
-tf_offline -chdir="$root" fmt -check -recursive
-python3 "$root/tests/check-layout.py"
-for script in "$root/scripts/validate.sh" "$root/tests/validate.sh"; do bash -n "$script"; done
 
-tar -C "$root" --exclude=.git --exclude=.terraform --exclude=.terraform.lock.hcl \
-  --exclude='*.tfstate*' --exclude='*.tfplan' --exclude='*.tfvars' --exclude='*.tfvars.json' \
-  --exclude='*.backend.hcl' --exclude='*_override.tf' --exclude='override.tf' \
-  -cf - . | tar -C "$tmp/check" -xf -
-python3 "$root/tests/plan-fixtures.py" prepare "$tmp"
-
-for directory in . examples/basic examples/complete tests/lifecycle; do
-  echo "Checking $directory"
-  tf_offline -chdir="$tmp/check/$directory" init -no-color -input=false -backend=false
-  tf_offline -chdir="$tmp/check/$directory" validate -no-color
-  case "$directory" in
-    .|examples/basic|tests/lifecycle) sample=two ;;
-    examples/complete) sample=one ;;
-  esac
-  phase_file="$tmp/$sample.tfvars.json"
-  if [[ "$directory" == "." ]]; then phase_file="$tmp/root.tfvars.json"; fi
-  tf_offline -chdir="$tmp/check/$directory" plan -no-color -refresh=false -lock=false -input=false \
-    -var-file="$phase_file" -out="$tmp/$sample.tfplan"
-  tf_offline -chdir="$tmp/check/$directory" show -json "$tmp/$sample.tfplan" > "$tmp/$sample.plan.json"
-  if [[ "$directory" != "." ]]; then
-    python3 "$root/scripts/check-plan.py" allocate "$tmp/$sample.plan.json" "$tmp/$sample.receipt.json"
-  fi
+offline version -json | python3 -c 'import json,sys; assert json.load(sys.stdin)["terraform_version"] == "1.5.7"'
+cd "$work/repo"
+python3 tests/check-layout.py
+for script in scripts/*.sh tests/*.sh; do bash -n "$script"; done
+if command -v shellcheck >/dev/null; then shellcheck scripts/*.sh tests/*.sh; fi
+offline fmt -check -recursive
+for dir in . examples/basic examples/complete tests/lifecycle; do
+  offline -chdir="$dir" init -backend=false -input=false -no-color
+  offline -chdir="$dir" validate -no-color
 done
 
-fixture="$tmp/check/tests/lifecycle"
-tf_offline -chdir="$fixture" providers schema -json > "$tmp/schema.json"
-plan_fixture() {
-  local label="$1" state="$2"
-  shift 2
-  tf_offline -chdir="$fixture" plan -no-color -refresh=false -lock=false -input=false \
-    -state="$state" -out="$tmp/$label.tfplan" "$@" > "$tmp/$label.log" 2>&1 ||
-    { cat "$tmp/$label.log" >&2; return 1; }
-  tf_offline -chdir="$fixture" show -json "$tmp/$label.tfplan" > "$tmp/$label.plan.json"
-}
-python3 "$root/tests/plan-fixtures.py" seed "$tmp"
-plan_fixture already "$tmp/nonexistent.tfstate" -var-file="$tmp/already.tfvars.json"
-python3 "$root/scripts/check-plan.py" allocate "$tmp/already.plan.json" "$tmp/already.receipt.json"
-plan_fixture bind "$tmp/allocated.tfstate" -var-file="$tmp/two.tfvars.json" -var=deployment_phase=bind
-python3 "$root/scripts/check-plan.py" bind "$tmp/bind.plan.json" "$tmp/bind.receipt.json"
-plan_fixture retry "$tmp/partial.tfstate" -var-file="$tmp/two.tfvars.json" -var=deployment_phase=bind
-python3 "$root/scripts/check-plan.py" bind "$tmp/retry.plan.json" "$tmp/bind.receipt.json"
-plan_fixture repeat "$tmp/bound.tfstate" -var-file="$tmp/two.tfvars.json" -var=deployment_phase=bind
-python3 "$root/scripts/check-plan.py" bind "$tmp/repeat.plan.json" "$tmp/bind.receipt.json"
-plan_fixture cleanup "$tmp/bound.tfstate" -var-file="$tmp/two.tfvars.json" -var=deployment_phase=bind -destroy
-python3 "$root/scripts/check-plan.py" cleanup "$tmp/cleanup.plan.json" "$tmp/cleanup.receipt.json"
-plan_fixture lost "$tmp/nonexistent.tfstate" -var-file="$tmp/two.tfvars.json" -var=deployment_phase=bind
-plan_fixture shrink "$tmp/partial.tfstate" -var-file="$tmp/shrink.tfvars.json" -var=deployment_phase=bind
-for label in lost shrink; do
-  if python3 "$root/scripts/check-plan.py" bind "$tmp/$label.plan.json" "$tmp/bind.receipt.json"; then
-    echo "Unexpected approval: $label" >&2; exit 1
-  fi
-done
-python3 "$root/tests/plan-fixtures.py" assert "$tmp"
-
-negative() {
-  local label="$1" expected="$2" var_file="$3"
+base=("-var=target_resource_id=offline-synthetic-audit-id" "-var=target_user_name=offline-user")
+region="-var=region=cn-beijing"
+existing=("-var=existing_policy_name=offline-existing" "-var=existing_policy_type=System")
+attach="-var=remediation_strategy=attach_existing"
+create="-var=remediation_strategy=create_and_attach"
+custom=("-var=custom_policy_name=offline-new" '-var=custom_policy_document={"Statement":[{"Effect":"Deny","Action":["iam:GetUser"],"Resource":["*"]}]}')
+plan_rejected() {
+  local name="$1" dir="$2" diagnostic="$3" log
   shift 3
-  local options=()
-  if [[ -n "$var_file" ]]; then options=(-var-file="$var_file"); fi
-  if tf_offline -chdir="$fixture" plan -no-color -refresh=false -lock=false -input=false \
-    "${options[@]+"${options[@]}"}" "$@" >"$tmp/$label.log" 2>&1; then
-    echo "Unexpected success: $label" >&2; exit 1
+  log="$work/$name.log"
+  if offline -chdir="$dir" plan -input=false -refresh=false -lock=false -no-color \
+      "${base[@]}" "$@" >"$log" 2>&1; then
+    cat "$log"
+    echo "$name unexpectedly planned successfully" >&2
+    return 1
   fi
-  if ! grep -Fq "$expected" "$tmp/$label.log"; then cat "$tmp/$label.log" >&2; exit 1; fi
-  echo "Rejected: $label"
+  cat "$log"
+  if ! grep -F "$diagnostic" "$log" >/dev/null; then
+    echo "$name did not fail at the expected guard" >&2
+    return 1
+  fi
 }
-negative strategy 'remediation_strategy must be create_and_bind' "$tmp/two.tfvars.json" -var=remediation_strategy=reuse
-negative phase 'deployment_phase must be allocate or bind' "$tmp/two.tfvars.json" -var=deployment_phase=other
-negative empty-target 'target_resource_id must be a nonempty ECS' "$tmp/two.tfvars.json" -var=target_resource_id=
-negative wrong-target 'Every EcsInstance endpoint must reference target_resource_id' "$tmp/two.tfvars.json" -var=target_resource_id=i-other
-negative duplicate 'must use a different private IPv4 address' "$tmp/duplicate.tfvars.json"
-negative not-ipv4 'Provide at most two stable endpoint keys' "$tmp/not-ipv4.tfvars.json"
-negative rate 'supports bandwidth_mbps of at most 200' "$tmp/two.tfvars.json" -var=bandwidth_mbps=201
-negative bad-billing 'billing_mode must be pay_by_bandwidth or pay_by_traffic' "$tmp/two.tfvars.json" -var=billing_mode=monthly
-negative bad-region 'region must be a nonempty region code' "$tmp/two.tfvars.json" -var=region=
-negative empty-project 'project_name must be nonempty' "$tmp/two.tfvars.json" -var=project_name=
-negative missing-bandwidth 'variable "bandwidth_mbps" is not set' "$tmp/no-bandwidth.tfvars.json"
-negative missing-billing 'variable "billing_mode" is not set' "$tmp/no-billing.tfvars.json"
-echo "Offline Terraform validation completed."
+plan_rejected root . "provider-blocked (attach_existing)" "$attach" "${existing[@]}"
+plan_rejected basic examples/basic "provider-blocked (attach_existing)" "$region" "${existing[@]}"
+plan_rejected complete-existing examples/complete "provider-blocked (attach_existing)" "$region" "$attach" "${existing[@]}"
+plan_rejected complete-new examples/complete "provider-blocked (create_and_attach)" "$region" "$create" "${custom[@]}"
+plan_rejected fixture-custom-existing tests/lifecycle "provider-blocked (attach_existing)" \
+  "$region" "$attach" "${existing[@]}" "-var=existing_policy_type=Custom" "-var=custom_policy_document=not-json"
+plan_rejected fixture-new-inactive tests/lifecycle "provider-blocked (create_and_attach)" \
+  "$region" "$create" "${custom[@]}" "-var=existing_policy_type=ignored"
+plan_rejected fixture-no-default tests/lifecycle "No value for required variable" "$region" "${existing[@]}"
+plan_rejected fixture-mode tests/lifecycle "remediation_strategy must be" "$region" "-var=remediation_strategy=auto"
+plan_rejected fixture-target tests/lifecycle "target_resource_id must not be blank" "$region" "$attach" "${existing[@]}" "-var=target_resource_id= "
+plan_rejected fixture-name tests/lifecycle "The selected policy name is required" "$region" "$attach" "-var=existing_policy_type=System"
+plan_rejected fixture-type tests/lifecycle "attach_existing requires" "$region" "$attach" "${existing[@]}" "-var=existing_policy_type=Wrong"
+plan_rejected fixture-document tests/lifecycle "requires IAM policy JSON" "$region" "$create" "-var=custom_policy_name=offline-new"
+plan_rejected fixture-empty-statement tests/lifecycle "requires IAM policy JSON" "$region" "$create" \
+  "-var=custom_policy_name=offline-new" '-var=custom_policy_document={"Statement":[]}'
+plan_rejected fixture-name-width tests/lifecycle "The selected policy name is required" "$region" "$create" "${custom[@]}" \
+  "-var=custom_policy_name=$(python3 -c 'print("a"*65)')"
+plan_rejected fixture-document-width tests/lifecycle "requires IAM policy JSON" "$region" "$create" "${custom[@]}" \
+  "-var=custom_policy_document=$(python3 -c 'print("{\"Statement\":[{}]}" + " "*6144)')"
+plan_rejected fixture-description tests/lifecycle "custom_policy_description must not exceed" "$region" "$create" "${custom[@]}" \
+  "-var=custom_policy_description=$(python3 -c 'print("a"*129)')"
+
+for case in root basic complete-existing complete-new fixture-custom-existing fixture-new-inactive; do
+  if grep -E 'Error: (Invalid value|No value)|requires IAM policy JSON|The selected policy name is required|attach_existing requires existing_policy_type|custom_policy_description must not exceed' "$work/$case.log"; then
+    echo "Valid inputs unexpectedly failed validation: $case" >&2
+    exit 1
+  fi
+done
+
+cd "$work/repo"
+bash tests/validate.sh
+echo "Offline checks passed; both core modes remain provider-blocked."

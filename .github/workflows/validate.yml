@@ -1,10 +1,7 @@
-name: Validate
-
-on: [push, pull_request, workflow_call]
-
+name: Offline validation
+on: [push, pull_request]
 permissions:
   contents: read
-
 jobs:
   offline:
     runs-on: ubuntu-latest
@@ -14,9 +11,9 @@ jobs:
         with:
           terraform_version: 1.5.7
           terraform_wrapper: false
-      - name: Download the public provider to a temporary mirror
-        run: terraform providers mirror -platform=linux_amd64 "$RUNNER_TEMP/provider-mirror"
-      - name: Run network isolated static checks
-        env:
-          TF_PROVIDER_MIRROR: ${{ runner.temp }}/provider-mirror
-        run: bash tests/validate.sh
+      - name: Prepare public Provider package
+        run: terraform providers mirror "$RUNNER_TEMP/provider-mirror"
+      - name: Validate with no external network
+        run: |
+          sudo --preserve-env=PATH unshare --net -- \
+            env IAM_TEST_NETWORK_ISOLATED=1 bash scripts/validate.sh "$RUNNER_TEMP/provider-mirror"

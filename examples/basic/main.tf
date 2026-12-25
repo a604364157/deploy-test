@@ -3,15 +3,10 @@ provider "volcenginecc" {
 }
 
 module "remediation" {
-  source = "../.."
-
-  deployment_phase     = var.deployment_phase
+  source               = "../.."
+  remediation_strategy = "attach_existing"
   target_resource_id   = var.target_resource_id
-  binding_targets      = var.binding_targets
-  bandwidth_mbps       = var.bandwidth_mbps
-  billing_mode         = var.billing_mode
-  project_name         = var.project_name
-  remediation_strategy = var.remediation_strategy
-  eip_name             = var.eip_name
-  tags                 = var.tags
+  target_user_name     = var.target_user_name
+  existing_policy_name = var.existing_policy_name
+  existing_policy_type = var.existing_policy_type
 }

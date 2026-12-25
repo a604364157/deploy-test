@@ -1,14 +1,7 @@
-# Local checks
+# Verification
 
-Use Terraform 1.5.7, Bash and Python 3. Prepare a local filesystem mirror containing the published `volcengine/volcenginecc` 0.0.84 build for your OS and architecture. If needed, fetch the public package separately from the repository root:
+Use Terraform 1.5.7 and a local mirror containing Provider 0.0.84. Prepare the mirror separately with `terraform providers mirror /path/to/mirror`; no IAM credentials are needed. On macOS run `bash scripts/validate.sh /path/to/mirror`. On Linux use an isolated network namespace as in the validation workflow. The wrapper copies the repository before initialization and clears the inherited environment for Terraform.
 
-```bash
-terraform providers mirror /path/to/provider-mirror
-TF_PROVIDER_MIRROR=/path/to/provider-mirror bash tests/validate.sh
-```
+`lifecycle/` calls the real module and exercises the supported input contract and per-mode Plan rejection. It creates no synthetic State or stand-in resources. Since both modes are blocked, there is no successful cloud lifecycle fixture yet. The future sequence and acceptance criteria are in [the verification record](../docs/real-cloud-validation.md).
 
-Validation runs in a temporary copy with a mirror-only CLI configuration, an empty environment except for explicit fake credentials, and OS-level network isolation. On macOS it uses `sandbox-exec`; on Linux it uses an isolated network namespace (or the local non-interactive `sudo unshare` fallback). No Terraform apply is used. It checks format, all four roots, positive/negative plans, and README and package layout.
-
-Real Terraform plans using empty and synthetic State verify two/one/zero creations, in-place binding, retry of only the failed endpoint, no-op repeat, cleanup scope and lost-State rejection. Synthetic State is created inside the temporary directory for this test only. It cannot establish cloud behavior, actual read-back or Config collection.
-
-For future authorized testing, use the separate [lifecycle fixture](lifecycle/README.md). Do not use synthetic State against a cloud backend.
+`bash tests/validate.sh` independently tests the root import renderer: valid literal HCL preview, no duplicate import for current ownership, rejected identity/address mismatch, and rejected ownership conflicts. These test caller-provided mappings, not remote identities or State ownership.

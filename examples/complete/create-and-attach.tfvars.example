@@ -1,0 +1,6 @@
+remediation_strategy   = "create_and_attach"
+target_resource_id     = "REPLACE_WITH_VERIFIED_AUDIT_ID"
+target_user_name       = "REPLACE_WITH_VERIFIED_USER_NAME"
+custom_policy_name     = "REPLACE_WITH_CUSTOM_POLICY_NAME"
+custom_policy_document = null # Replace with the full customer-supplied IAM JSON.
+region                 = "REPLACE_WITH_PROVIDER_REGION"

@@ -1,35 +1,27 @@
-# S01 验证记录
+# S01 生成与验证记录
 
-Cloud acceptance: pending
+Release status: `provider-blocked`
 
-本记录对应 Terraform **1.5.7**、`volcengine/volcenginecc` **0.0.84**、Config 规则模板 `8180ac00-b722-4a1e-b2d5-5713fb5f42b0`。原规则未声明发布版本，以需求包原始 Rego 的 SHA-256 `9b13727e2044bfb5fcb450aeaf229b8353c25fb25b88125fc6266d5ee71389db` 固定快照。
-
-## Provider 能力
-
-0.0.84 是核验时 Terraform Registry 的最高正式版本，目标目录无现成版本约束。模块只约束到该版本，未把原候选 `>= 0.0.60` 当作兼容性承诺。macOS arm64 发布包 SHA-256 为 `cbbe894fbb769057c368befc8b252f064168e318ba346eebdf15b81d5f605c57`，与 Registry 下载元数据一致。证据来自固定二进制 `terraform providers schema -json`、[0.0.84 资源文档](https://registry.terraform.io/providers/volcengine/volcenginecc/0.0.84/docs/resources/vpc_eip)、[EIP 服务 Schema](https://github.com/volcengine/terraform-provider-volcenginecc/blob/v0.0.84/internal/service/cloudcontrol/schemas/Volcengine_VPC_EIP.json) 和 [Provider CRUD 实现](https://github.com/volcengine/terraform-provider-volcenginecc/blob/v0.0.84/internal/generic/resource.go)。实际二进制仅注册一个 EIP 管理资源 `volcenginecc_vpc_eip`；未发现独立 EIP 关联资源。
-
-| Core 能力 | 真实 Schema / 实现 | S01 资源归属与结论 |
+| 层级 | 状态 | 依据 |
 |---|---|---|
-| 创建普通 EIP | `billing_type` Required，业务计费映射 2/3；`bandwidth`、`isp`、`project_name`、`name`、`tags` Optional+Computed；Create 权限含 AllocateEipAddress | 仅 `volcenginecc_vpc_eip.this[key]`；BGP、默认防护、自动分配、按量。无 ECS 写入 |
-| 绑定 | `instance_type`、`instance_id`、`private_ip_address` Optional+Computed，不在 create-only 列表；Update 权限含 AssociateEipAddress；源码以已有 ID 发起 UpdateResource | `allocate` 和 `bind` 沿用同一 EIP 地址，后者原地更新；EcsInstance 使用原 ECS ID，NetworkInterface 需外部核验归属。普通绑定省略只写 DirectMode |
-| 读取及列举 | `id`、`allocation_id`、`eip_address`、`status` Computed；GetResource 读取字段；二进制有单个和列表查询 `volcenginecc_vpc_eip` / `volcenginecc_vpc_eips` | Module 输出 State 结果，不引入 data source。绑定完成以独立查询回读为准，同时确认原 ECS 未被改写 |
-| 解绑和释放 | Delete 经 Cloud Control DeleteResource；服务 Schema 声明 DescribeEipAddressAttributes、DisassociateEipAddress、ReleaseEipAddress | 原生删除路径覆盖解绑、释放；实际执行顺序、已绑定删除、最终无计费残留仍待云端证据 |
-| 失败重试 | Create 在任务成功后才写 ID；Update 取已有 State ID，失败返回 error，不启动 Create | 先分配并核对 State，再绑定。禁止将带绑定参数的 Create 当正常入口。已记录 ID 的绑定失败从同栈重试；分配结果不确定时先对账 |
+| 需求 | `ready-for-generation` | 两种 core 保留；原规则只检查数组内存在 Policy 类型关系，不检查 ID、RelationType、策略身份或权限。只有组关系不合规。 |
+| Provider：`attach_existing` | `provider-blocked` | 无独立关系资源，User.Policies 的整组更新无法保证只追加及原用户完整保持。 |
+| Provider：`create_and_attach` | `provider-blocked` | Policy Create 不具备可证实的绑定步骤；两阶段需先确证全局绑定、回读、失败重试及解绑。 |
+| Module 静态 | 审查版检查通过；整仓保持 `provider-blocked` | 交付两方式的接口和主动拒绝写入的审查代码。没有成功 Plan 或可 Apply 的 Terraform 产物，也没有可验证的云资源生命周期。 |
+| 1.5.7 import / InfraManager | `deployment-pending` | ID 和字面量生成已核验；在 InfraManager 准备及实际导入仍未验证。 |
+| 部署、复审、发布 | `deployment-pending`／未执行 | 真实事件参数映射、账号、授权、版本和持久 State 由接入方确认。没有创建云对象，因此无云端清理。 |
 
-`ProjectName`、`ISP` 属于服务 create-only；冻结在初次运行。`DirectMode` 为云端只写，省略以使用普通绑定。未配置的 Optional+Computed 字段可能由云端补齐；非空标签完整传入 key/value，空标签省略。Read 对绑定字段空值的归一、项目实际行为、标签回读和正常二次 Plan 均不能从静态 Plan 推断。Provider 的通用 Create 源码还存在同步 `SUCCESS` 路径未给 `event` 赋值便使用其 `Identifier` 的风险；当前未证实 EIP 的 Create 会返回该路径，真实分配需记录任务及 ID，异常时先对账，不盲目重跑。
+`tests/lifecycle` 用真实 Module 入口验证两种方式在写前停止及选中分支校验；不造 State 或假资源。`scripts/validate.sh` 在隔离网络和空运行环境中执行 Terraform 1.5.7 的格式、初始化、静态校验及预期拒绝的计划。Provider 注册、字段、import ID 和限制见 [Provider 证据](provider-evidence.md)。OPA 合成用例只验证原规则语义。
 
-## 状态与证据
+本次执行环境为 macOS arm64。`fmt -check -recursive`、四个 root 的 `init -backend=false` / `validate`、两种方式的 16 个离线拒绝用例、导入预览拒绝用例、Terraform 1.5.7 的预览 HCL 语法检查、`bash -n` 和六份 README 的目录与概述检查均通过。五项源文件指纹与清单一致，JSON 内的 Rego 与原文件逐字节一致，OPA strict 和 18/18 用例通过。未运行远端 CI 和发布门禁，也未执行任何真实云 Plan、Apply 或 Destroy。
 
-| 门禁 | 状态 | 通过证据 |
-|---|---|---|
-| 原规则和 Schema | 只读 | 与需求包 `source-manifest.json` 指纹一致；合成关系验证不等于真实采集 |
-| Provider 原生能力 | 已核对 Schema、文档和源码 | 现有证据支持生成 Module；未发现必须接管原 ECS 或缺失核心字段 |
-| 离线静态 | `static-validated` | Terraform 1.5.7：四个 root 的 fmt、init、validate 和隔离网络 Plan；检查 2/1/0 创建、原地绑定、部分重试、二次无变化、清理和非法输入。OPA 严格检查与合成复审通过；六份 README 的结构和概述长度通过 |
-| Deploy 接入 | `deployment-pending` | 真实执行身份、账号/地域/项目核验、事件参数映射、阶段编排、持久 State 路由、计划校验及复审触发分别有证据 |
-| 真实分配 / 绑定 | 未执行 | 原 ECS 不进入 Terraform 写计划；0→补 2、1→补 1；现有 ≥2 不创建；两个 EIP 指向不同已准备私网 IPv4；按 ID 逐一回读 |
-| 重试 / 幂等 | 未执行 | 部分绑定失败后原地重试；已有分配 ID 不变；二次正常 Plan 退出码 0；重复事件保留原栈和冻结映射 |
-| ECS 关系及复审 | 未验证 | 从原 ECS 重新采集至少两个不同有效 EIP ID，包含本次新增的全部 ID；同一发布规则版本或原始快照通过。只出现 ENI 关系判失败 |
-| 清理 | 未执行 | 同一 State 仅删除新 EIP。确认原生先解绑再释放，最终 State 无本栈 EIP、云端无残留计费，原 ECS 与既有资源保留 |
-| 发布 | 未执行 | 不建远程仓、不推送、不打 Tag、不发布 Registry |
+后续获授权后，在同一持久栈和专用 IAM 用户下执行：
 
-每次授权验收记录运行时间、地域、Terraform/Provider/代码和规则版本、State 路由或 Run ID、脱敏分配和绑定证据、二次 Plan 退出码、Config 采集时间、清理结果。具体执行见[生命周期 fixture](../tests/lifecycle/README.md)。
+| 阶段 | 通过条件 |
+|---|---|
+| 计划和接管 | 验证 ID 到同账号 UserName 的映射、原始配置及所有直接策略基线、归属与计划地址。两种已有策略类型分别验证；不得出现原用户 create/replace/destroy、无关策略或配置差异；接管后只追加目标。 |
+| 新建及失败重试 | 使用客户明确提供的完整权限 JSON。先保存实际策略 ID 与 State，再对原用户测试真实直接绑定；注入可恢复的绑定失败，确认同 ID 重试；同名外部冲突停止。 |
+| 原用户与直接绑定 | IAM 官方读接口确认同一 UserId 和原配置、其他授权保持，目标策略名和类型出现在原用户的直接授权中。在原 State 上第二次正常 Plan 无变化。 |
+| 重复事件及切换 | 重复、合规、采集延迟或停用事件不新建栈或撤销绑定。未获批准的方式、用户、策略身份变化在写前拒绝。 |
+| Config 再审计 | 触发原用户真实重新采集；同一发布版本的原 Rego 返回合规，收集目标策略关联。不能用合成关系、用户组或 Apply 退出码充当证据。 |
+| 清理与退出 | 先核实归属和外部使用，再仅解除本栈绑定、释放本栈新建策略；核对原用户、已有策略、其他授权以及 State 移交无变化。 |

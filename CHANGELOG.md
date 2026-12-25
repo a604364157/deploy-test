@@ -2,7 +2,5 @@
 
 ## Unreleased
 
-- Add S01 `create_and_bind` for an existing ECS, using one frozen map of distinct private IPv4 endpoints.
-- Separate allocation and binding into two stages in the same State so a binding retry can reuse the original EIPs.
-- Add basic and complete roots, a plan review tool, and a lifecycle fixture for cloud read-back, Config reassessment, retry and cleanup.
-- Pin VolcengineCC 0.0.84 and use Terraform 1.5.7 for execution. No cloud deployment or Registry release has been performed.
+- Record both S01 strategies and their distinct Provider blockers for `volcengine/volcenginecc` 0.0.84.
+- Add runtime input validation, fail-closed example roots, conditional import preview and offline verification. No IAM write resources are enabled.
