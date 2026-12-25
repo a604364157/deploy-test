@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python3 tests/check-layout.py
-          if grep -q '^Release status: `provider-blocked`' docs/real-cloud-validation.md; then
-            echo 'Release blocked: both core modes lack a verified safe Provider path.' >&2
+          if ! grep -q '^Release status: `real-cloud-validated`' docs/real-cloud-validation.md; then
+            echo 'Release blocked pending cloud lifecycle verification.' >&2
             exit 1
           fi

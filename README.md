@@ -1,14 +1,14 @@
 # terraform-volcenginecc-iam-user-policy-binding
 
-S01 IAM user policy binding · Provider blocked review build.
+S01 IAM user policy binding · Direct IAM policy attachment.
 
 ## 1. Overview
 
-This module defines two ways to grant a policy directly to an existing IAM user: attach an existing policy, or create a custom policy and attach it. Both modes currently stop during planning because the Provider paths do not establish safe user preservation and attachment read-back.
+This module defines two ways to grant a policy directly to an existing IAM user: attach an existing policy, or create a custom policy and attach it. The module manages the direct attachment and, when requested, the new policy. The original user remains under its existing ownership.
 
 ## 2. Usage
 
-This is the input shape for attaching an existing policy. Configure the region, runtime credentials and persistent State in the calling root. A plan currently returns `provider-blocked`.
+This is the input shape for attaching an existing policy. Configure the region, runtime credentials and persistent State in the calling root. Use credentials for the verified account and review the plan.
 
 ```hcl
 module "remediation" {
@@ -22,7 +22,7 @@ module "remediation" {
 ```
 
 ```hcl
-provider "volcenginecc" {
+provider "volcengine" {
   region = var.region
 }
 ```
@@ -30,26 +30,27 @@ provider "volcenginecc" {
 ## 3. Examples
 
 - basic: Existing policy mode.
-- complete: Both modes, conditional ownership and exit procedures.
+- complete: Both modes and their respective inputs.
 
 ## 4. Requirements
 
 | Name | Version |
 |---|---|
 | Terraform | `>= 1.5.7` (verified with 1.5.7) |
-| volcengine/volcenginecc | `= 0.0.84` |
+| volcengine/volcengine | `= 0.0.196` |
 
 ## 5. Providers
 
 | Name | Source |
 |---|---|
-| volcenginecc | `volcengine/volcenginecc` |
+| volcengine | `volcengine/volcengine` |
 
 ## 6. Resources
 
 | Mode | Type | Name |
 |---|---|---|
-| — | — | No cloud resources or data sources are declared. |
+| attach_existing / create_and_attach | Resource | [volcengine_iam_user_policy_attachment.target](https://registry.terraform.io/providers/volcengine/volcengine/0.0.196/docs/resources/iam_user_policy_attachment) |
+| create_and_attach | Resource | [volcengine_iam_policy.custom[0]](https://registry.terraform.io/providers/volcengine/volcengine/0.0.196/docs/resources/iam_policy) |
 
 ## 7. Inputs
 
@@ -72,13 +73,15 @@ provider "volcenginecc" {
 | `target_user_name` | string | Requested IAM username. |
 | `selected_policy_name` | string | Selected policy name. |
 | `selected_policy_type` | string | Selected type; always Custom for new policies. |
-| `remediation_strategy` | string | Selected mode; both modes are blocked. |
-| `managed_policy_id` | string / null | Null because no policy is created. |
-| `attachment_result` | object / null | Null because no policy is attached. |
+| `remediation_strategy` | string | Selected remediation mode. |
+| `managed_policy_id` | string / null | ID of the new policy; null when attaching an existing policy. |
+| `attachment_result` | object / null | Direct attachment username, policy name, type and Provider ID. |
 
 ## 9. Notes
 
 - The integration must verify the account, Config identifier, IAM UserName, customer approval and State routing. The numeric UserId cannot stand in for UserName or the import ID.
-- Reuse the same stack and preserve the original mode, target and policy identity. Retain the configuration once compliant and on deactivation. Changing identities requires a separate migration. Cloud lifecycle operations are currently blocked.
+- Reuse the same stack and preserve the original mode, target and policy identity. Retain the configuration once compliant and on deactivation. Changing identities requires a separate migration. Cloud operation has not been verified.
 - Inputs for the unselected mode may stay unset and never trigger a lookup or write. No permissions are supplied by default, and policy JSON is never returned.
-- Always retain the original user and external policies. See the [Provider evidence](docs/provider-evidence.md) and [lifecycle verification record](docs/real-cloud-validation.md) for the conditions to resume.
+- Always retain the original user and external policies. See the [Provider evidence](docs/provider-evidence.md) and [lifecycle verification record](docs/real-cloud-validation.md) for the current verification status.
+
+- This Provider is no longer maintained. The module pins version `0.0.196`; verify it in a test account first. Creation requires caller-supplied policy JSON.

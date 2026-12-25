@@ -2,15 +2,15 @@
 
 ## 1. 概述
 
-此示例通过同一个模块选择绑定已有策略，或使用客户权限 JSON 新建 Custom 策略后绑定，并说明何时需要准备接管与安全退出。
+此示例通过同一个模块选择绑定已有策略，或使用客户权限 JSON 新建 Custom 策略后绑定。两个方式都直接绑定原用户，无需接管。
 
 ## 2. 用法
 
-在本目录填入已核对的审计标识及用户名、Provider 地域和选中方式的参数。将运行凭据及持久 State 配置在调用方。当前可执行到 Plan，预期为 `provider-blocked`。
+在本目录填入已核对的审计标识及用户名、Provider 地域和选中方式的参数。将运行凭据及持久 State 配置在调用方。Apply 前先核对 Plan 中只有本次绑定和可选的新建策略。
 
-已有策略方式按已核验的归属决定复用地址、预览导入或拒绝冲突。新建方式填写 `custom_policy_name` 和完整 `custom_policy_document`。参阅 [接管与退出说明](../../docs/ownership.md)。
+任选一个 `.tfvars.example` 复制为 `terraform.tfvars`，填入实参。新建方式需要填写完整 `custom_policy_document`。参阅 [State 与退出说明](../../docs/ownership.md)。
 
-后续只有解除阻断并取得授权，才能依次执行以下步骤。Apply 后第二次正常 Plan 应无变化。任何含原用户的 State 必须先走移交流程，不能直接 Destroy。
+在已授权的环境执行。Apply 后第二次正常 Plan 应无变化；只有明确要清理本栈对象时才执行 Destroy。
 
 ```shell
 terraform init
@@ -25,13 +25,13 @@ terraform destroy
 | 名称 | 版本 |
 |---|---|
 | Terraform | `>= 1.5.7`（验证 1.5.7） |
-| volcengine/volcenginecc | `= 0.0.84` |
+| volcengine/volcengine | `= 0.0.196` |
 
 ## 4. Providers
 
 | 名称 | 来源 |
 |---|---|
-| volcenginecc | `volcengine/volcenginecc` |
+| volcengine | `volcengine/volcengine` |
 
 ## 5. 资源
 
@@ -57,11 +57,12 @@ terraform destroy
 
 | 名称 | 说明 |
 |---|---|
-| `remediation_strategy` | 请求的方式；两种方式均被阻断。 |
+| `remediation_strategy` | 选定的修正方式。 |
+| `attachment_result` | 直接绑定身份及 Provider ID。 |
 
 ## 8. 示例
 
-本目录提供两种模式及条件接管预览。
+本目录提供两种模式和各自的运行参数。
 
 ## 9. 说明
 

@@ -1,32 +1,6 @@
 output "remediation_strategy" {
   value       = var.remediation_strategy
-  description = "Selected mode. Both modes currently fail closed."
-
-  precondition {
-    condition     = can(regex("^[A-Za-z0-9+=,.@_-]{1,64}$", local.name))
-    error_message = "The selected policy name is required and must contain 1 to 64 valid IAM policy name characters."
-  }
-  precondition {
-    condition     = try(contains(["System", "Custom"], local.type), false)
-    error_message = "attach_existing requires existing_policy_type = System or Custom."
-  }
-  precondition {
-    condition = local.existing ? true : try(
-      length(var.custom_policy_document) <= 6144 &&
-      startswith(jsonencode(local.document.Statement), "[") &&
-      length(local.document.Statement) > 0,
-      false
-    )
-    error_message = "create_and_attach requires IAM policy JSON up to 6144 characters with a nonempty Statement array. IAM service validation is still required."
-  }
-  precondition {
-    condition     = local.existing || try(length(var.custom_policy_description) <= 128, var.custom_policy_description == null)
-    error_message = "custom_policy_description must not exceed 128 characters in create_and_attach."
-  }
-  precondition {
-    condition     = local.blocker == null
-    error_message = "provider-blocked (${var.remediation_strategy}): ${coalesce(local.blocker, "unsupported strategy")} See docs/provider-evidence.md."
-  }
+  description = "Explicitly selected remediation mode."
 }
 
 output "target_resource_id" {
@@ -50,11 +24,16 @@ output "selected_policy_type" {
 }
 
 output "managed_policy_id" {
-  value       = tostring(null)
-  description = "No policy ID is available in this blocked build."
+  value       = one(volcengine_iam_policy.custom[*].id)
+  description = "Provider ID of the Custom policy; null when attaching an existing policy."
 }
 
 output "attachment_result" {
-  value       = null
-  description = "No binding result is available in this blocked build."
+  value = {
+    user_name     = volcengine_iam_user_policy_attachment.target.user_name
+    policy_name   = volcengine_iam_user_policy_attachment.target.policy_name
+    policy_type   = volcengine_iam_user_policy_attachment.target.policy_type
+    attachment_id = volcengine_iam_user_policy_attachment.target.id
+  }
+  description = "Managed direct IAM attachment. This does not report Config audit status."
 }

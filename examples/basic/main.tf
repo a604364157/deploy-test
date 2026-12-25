@@ -1,4 +1,4 @@
-provider "volcenginecc" {
+provider "volcengine" {
   region = var.region
 }
 

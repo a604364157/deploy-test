@@ -1,14 +1,14 @@
 # terraform-volcenginecc-iam-user-policy-binding
 
-S01 子用户策略绑定 · Provider 阻断审查版。
+S01 子用户策略绑定 · 直接绑定。
 
 ## 1. 概述（Overview）
 
-此模块定义了两种为现有 IAM 子用户直接授权的方式：绑定已有策略，或新建自定义策略后绑定。当前 Provider 路径未满足原用户保护与绑定回读要求，两种方式都会在计划阶段停止。
+此模块定义了两种为现有 IAM 子用户直接授权的方式：绑定已有策略，或新建自定义策略后绑定。模块只管理直接关联以及所选方式新建的策略，原用户继续由原管理方维护。
 
 ## 2. 用法（Usage）
 
-以下是已有策略入口的配置形状。先为调用方配置地域、运行凭据和持久 State。当前执行 `plan` 会返回 `provider-blocked`。
+以下是已有策略入口的配置形状。先为调用方配置地域、运行凭据和持久 State。使用已经核对账号与用户名的执行身份，并审阅 Plan。
 
 ```hcl
 module "remediation" {
@@ -22,7 +22,7 @@ module "remediation" {
 ```
 
 ```hcl
-provider "volcenginecc" {
+provider "volcengine" {
   region = var.region
 }
 ```
@@ -30,26 +30,27 @@ provider "volcenginecc" {
 ## 3. 示例（Examples）
 
 - basic：已有策略方式。
-- complete：两种入口、接管准备及退出流程。
+- complete：两种入口和各自的参数示例。
 
 ## 4. 版本要求（Requirements）
 
 | 名称 | 版本 |
 |---|---|
 | Terraform | `>= 1.5.7`（验证 1.5.7） |
-| volcengine/volcenginecc | `= 0.0.84` |
+| volcengine/volcengine | `= 0.0.196` |
 
 ## 5. Providers（Providers）
 
 | 名称 | 来源 |
 |---|---|
-| volcenginecc | `volcengine/volcenginecc` |
+| volcengine | `volcengine/volcengine` |
 
 ## 6. 资源（Resources）
 
 | 模式 | 类型 | 名称 |
 |---|---|---|
-| — | — | 当前未声明云资源或数据源。 |
+| attach_existing / create_and_attach | Resource | [volcengine_iam_user_policy_attachment.target](https://registry.terraform.io/providers/volcengine/volcengine/0.0.196/docs/resources/iam_user_policy_attachment) |
+| create_and_attach | Resource | [volcengine_iam_policy.custom[0]](https://registry.terraform.io/providers/volcengine/volcengine/0.0.196/docs/resources/iam_policy) |
 
 ## 7. 输入（Inputs）
 
@@ -72,13 +73,15 @@ provider "volcenginecc" {
 | `target_user_name` | string | 请求绑定的用户名。 |
 | `selected_policy_name` | string | 选中的策略名称。 |
 | `selected_policy_type` | string | 选中的策略类型，新建固定为 Custom。 |
-| `remediation_strategy` | string | 请求的方式；两种方式均被阻断。 |
-| `managed_policy_id` | string / null | 当前无新建策略，值为空。 |
-| `attachment_result` | object / null | 当前无绑定结果，值为空。 |
+| `remediation_strategy` | string | 选定的修正方式。 |
+| `managed_policy_id` | string / null | 本栈新建策略的 ID；绑定已有策略时为空。 |
+| `attachment_result` | object / null | 直接绑定的用户、策略名、类型和 Provider 关联 ID。 |
 
 ## 9. 其他说明（Notes）
 
 - 由接入方确认真实账号、审计对象与 UserName、客户授权和 State 路由；整数 UserId 不能直接作为用户名或 import ID。
-- 复用同一持久栈及首次方式、用户和策略身份；已合规与停用时保留配置和资源。切换方式或策略身份须走独立迁移流程。当前没有可执行的云端生命周期。
+- 复用同一持久栈及首次方式、用户和策略身份；已合规与停用时保留配置和资源。切换方式或策略身份须走独立迁移流程。尚未执行真实云验证。
 - 未选方式参数可空，也不会触发查询或写入。模块没有默认授权，策略 JSON 不作为输出。
-- 原用户和已有策略始终保留。使用 [Provider 证据](docs/provider-evidence.md) 和 [生命周期验证记录](docs/real-cloud-validation.md) 核对解除阻断的条件。
+- 原用户和已有策略始终保留。使用 [Provider 证据](docs/provider-evidence.md) 和 [生命周期验证记录](docs/real-cloud-validation.md) 查看验收范围。
+
+- Provider 已停止维护；本模块固定版本 `0.0.196`，应先在测试账号验证。新建模式只接受调用方提供的策略文档。

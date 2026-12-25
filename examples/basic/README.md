@@ -6,9 +6,9 @@ This example selects the existing policy mode and requires a verified IAM user a
 
 ## 2. Usage
 
-In this directory, set the verified audit ID and username, Provider region and inputs for the selected mode. Configure runtime credentials and persistent State in the calling root. Stop at Plan; the expected result is `provider-blocked`.
+In this directory, set the verified audit ID and username, Provider region, and existing policy name and type. Configure runtime credentials and persistent State in the calling root. Before applying, review that the plan adds only the attachment.
 
-Only after the blockers are resolved and the run is authorized, use the full sequence below. The normal Plan after Apply must show no changes. Transfer any original user out of remediation ownership before considering Destroy.
+Use an authorized environment. The normal Plan after Apply should show no changes. Run Destroy only when you intend to clean up the resources managed by this stack.
 
 ```shell
 terraform init
@@ -23,13 +23,13 @@ terraform destroy
 | Name | Version |
 |---|---|
 | Terraform | `>= 1.5.7` (verified with 1.5.7) |
-| volcengine/volcenginecc | `= 0.0.84` |
+| volcengine/volcengine | `= 0.0.196` |
 
 ## 4. Providers
 
 | Name | Source |
 |---|---|
-| volcenginecc | `volcengine/volcenginecc` |
+| volcengine | `volcengine/volcengine` |
 
 ## 5. Resources
 
@@ -51,7 +51,8 @@ terraform destroy
 
 | Name | Description |
 |---|---|
-| `remediation_strategy` | Selected mode; both modes are blocked. |
+| `remediation_strategy` | Selected remediation mode. |
+| `attachment_result` | Direct attachment identity and Provider ID. |
 
 ## 8. Example
 

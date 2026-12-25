@@ -8,7 +8,8 @@ for sub in (".", "examples/basic", "examples/complete", "tests/lifecycle"):
     path = root / sub
     versions = (path / "versions.tf").read_text()
     assert 'required_version = ">= 1.5.7"' in versions
-    assert 'version = "= 0.0.84"' in versions
+    assert 'version = "= 0.0.196"' in versions
+    assert 'source  = "volcengine/volcengine"' in versions
     main = (path / "main.tf").read_text()
     if sub != ".":
         assert re.search(r'^\s*source\s*=\s*"\.\./\.\."\s*$', main, re.M)
@@ -28,6 +29,6 @@ for item in root.rglob("*"):
     relative = item.relative_to(root)
     assert not re.search(r"(^|/)(\.terraform(/|$)|\.terraform\.lock\.hcl$)|\.tfstate|\.tfplan", str(relative)), relative
     if item.suffix == ".tf":
-        assert not re.search(r'^\s*(?:resource|data|import|backend|provisioner)\s|^\s*(?:access_key|secret_key)\s*=', item.read_text(), re.M), relative
+        assert not re.search(r'^\s*(?:data|import|backend|provisioner)\s|^\s*(?:access_key|secret_key)\s*=', item.read_text(), re.M), relative
 
 assert not list(root.rglob("*.tfvars"))

@@ -2,9 +2,9 @@ terraform {
   required_version = ">= 1.5.7"
 
   required_providers {
-    volcenginecc = {
-      source  = "volcengine/volcenginecc"
-      version = "= 0.0.84"
+    volcengine = {
+      source  = "volcengine/volcengine"
+      version = "= 0.0.196"
     }
   }
 }

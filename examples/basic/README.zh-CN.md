@@ -6,9 +6,9 @@
 
 ## 2. 用法
 
-在本目录填入已核对的审计标识及用户名、Provider 地域和选中方式的参数。将运行凭据及持久 State 配置在调用方。当前可执行到 Plan，预期为 `provider-blocked`。
+在本目录填入已核对的审计标识、用户名、地域和已有策略的名称与类型。将运行凭据及持久 State 配置在调用方。Apply 前先核对 Plan 中只有本次绑定。
 
-后续只有解除阻断并取得授权，才能依次执行以下步骤。Apply 后第二次正常 Plan 应无变化。任何含原用户的 State 必须先走移交流程，不能直接 Destroy。
+在已授权的环境执行。Apply 后第二次正常 Plan 应无变化；只有明确要清理本栈对象时才执行 Destroy。
 
 ```shell
 terraform init
@@ -23,13 +23,13 @@ terraform destroy
 | 名称 | 版本 |
 |---|---|
 | Terraform | `>= 1.5.7`（验证 1.5.7） |
-| volcengine/volcenginecc | `= 0.0.84` |
+| volcengine/volcengine | `= 0.0.196` |
 
 ## 4. Providers
 
 | 名称 | 来源 |
 |---|---|
-| volcenginecc | `volcengine/volcenginecc` |
+| volcengine | `volcengine/volcengine` |
 
 ## 5. 资源
 
@@ -51,7 +51,8 @@ terraform destroy
 
 | 名称 | 说明 |
 |---|---|
-| `remediation_strategy` | 请求的方式；两种方式均被阻断。 |
+| `remediation_strategy` | 选定的修正方式。 |
+| `attachment_result` | 直接绑定身份及 Provider ID。 |
 
 ## 8. 示例
 

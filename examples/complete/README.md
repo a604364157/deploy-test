@@ -2,15 +2,15 @@
 
 ## 1. Overview
 
-This example uses one module to select an existing policy or request creation and attachment of a custom policy. It also covers conditional ownership and safe exit.
+This example uses one module to select an existing policy or request creation and attachment of a custom policy. Both modes attach to the existing user without taking ownership of it.
 
 ## 2. Usage
 
-In this directory, set the verified audit ID and username, Provider region and inputs for the selected mode. Configure runtime credentials and persistent State in the calling root. Stop at Plan; the expected result is `provider-blocked`.
+In this directory, set the verified audit ID and username, Provider region and inputs for the selected mode. Configure runtime credentials and persistent State in the calling root. Before applying, review that the plan only adds the attachment and, when requested, the new policy.
 
-For existing policies, verify ownership before reusing an address, previewing import or rejecting a conflict. For new policies, set `custom_policy_name` and the full `custom_policy_document`. See [ownership and exit](../../docs/ownership.md).
+Copy either `.tfvars.example` to `terraform.tfvars` and fill in the values. Creation requires a full `custom_policy_document`. See [State and cleanup](../../docs/ownership.md).
 
-Only after the blockers are resolved and the run is authorized, use the full sequence below. The normal Plan after Apply must show no changes. Transfer any original user out of remediation ownership before considering Destroy.
+Use an authorized environment. The normal Plan after Apply should show no changes. Run Destroy only when you intend to clean up the resources managed by this stack.
 
 ```shell
 terraform init
@@ -25,13 +25,13 @@ terraform destroy
 | Name | Version |
 |---|---|
 | Terraform | `>= 1.5.7` (verified with 1.5.7) |
-| volcengine/volcenginecc | `= 0.0.84` |
+| volcengine/volcengine | `= 0.0.196` |
 
 ## 4. Providers
 
 | Name | Source |
 |---|---|
-| volcenginecc | `volcengine/volcenginecc` |
+| volcengine | `volcengine/volcengine` |
 
 ## 5. Resources
 
@@ -57,11 +57,12 @@ terraform destroy
 
 | Name | Description |
 |---|---|
-| `remediation_strategy` | Selected mode; both modes are blocked. |
+| `remediation_strategy` | Selected remediation mode. |
+| `attachment_result` | Direct attachment identity and Provider ID. |
 
 ## 8. Example
 
-This example covers both modes and conditional ownership preview.
+This example covers both modes and their respective inputs.
 
 ## 9. Notes
 

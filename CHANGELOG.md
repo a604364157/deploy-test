@@ -2,5 +2,5 @@
 
 ## Unreleased
 
-- Record both S01 strategies and their distinct Provider blockers for `volcengine/volcenginecc` 0.0.84.
-- Add runtime input validation, fail-closed example roots, conditional import preview and offline verification. No IAM write resources are enabled.
+- Pin `volcengine/volcengine` 0.0.196 for both S01 modes. Bind through a dedicated user-policy attachment, creating a Custom policy only on request.
+- Remove the original user import path and add isolated Plan checks for both modes.
