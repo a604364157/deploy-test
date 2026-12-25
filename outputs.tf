@@ -1,6 +1,11 @@
 output "target_resource_id" {
-  description = "Original ECS instance ID from the caller."
+  description = "Original ECS instance ID supplied by the caller."
   value       = var.target_resource_id
+
+  precondition {
+    condition     = local.bandwidth_matches_billing
+    error_message = "pay_by_traffic supports bandwidth_mbps of at most 200."
+  }
 }
 
 output "selected_strategy" {
@@ -8,17 +13,24 @@ output "selected_strategy" {
   value       = var.remediation_strategy
 }
 
-output "eip_id" {
-  description = "Provider-reported public IP allocation ID."
-  value       = volcenginecc_vpc_eip.eip.allocation_id
+output "eip_ids" {
+  description = "New EIP allocation IDs by frozen endpoint key."
+  value       = { for key, eip in volcenginecc_vpc_eip.this : key => eip.id }
 }
 
-output "eip_address" {
-  description = "Provider-reported public IPv4 address."
-  value       = volcenginecc_vpc_eip.eip.eip_address
+output "eip_addresses" {
+  description = "New public IPv4 addresses by frozen endpoint key."
+  value       = { for key, eip in volcenginecc_vpc_eip.this : key => eip.eip_address }
 }
 
-output "bound_instance_id" {
-  description = "Provider-reported instance ID when EIP status is Attached; null otherwise. Verify the real binding and primary IPv4 separately."
-  value       = volcenginecc_vpc_eip.eip.status == "Attached" ? volcenginecc_vpc_eip.eip.instance_id : null
+output "binding_results" {
+  description = "Provider State fields for each EIP; verify live binding and perform Config reassessment separately."
+  value = {
+    for key, eip in volcenginecc_vpc_eip.this : key => {
+      instance_type      = eip.instance_type
+      instance_id        = eip.instance_id
+      private_ip_address = eip.private_ip_address
+      status             = eip.status
+    }
+  }
 }

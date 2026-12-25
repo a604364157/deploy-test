@@ -1,78 +1,74 @@
-# COMPLETE ECS EIP Binding Example
+# COMPLETE ECS Instance EIP Binding Example
 
 ## 1. Overview
 
-Exercise optional naming and tags, either pay-as-you-go billing mode, and retry binding with the same EIP.
+Add one EIP to an ECS instance that already has one and keep its original binding. This example covers names and tags, retries in the same State, skipping new allocation when already compliant, and cleanup.
 
 ## 2. Usage
 
-This example pins candidate Registry release `1.0.0`, which must be available before initialization. Copy `terraform.tfvars.example` to `terraform.tfvars`, fill in approved test values, and configure a durable backend. Verify that the ECS is in the same region and has no EIP. Set the shell variable `target_resource_id` to the trusted ECS ID and install `jq`.
+In this directory, copy `terraform.tfvars.example` to `terraform.tfvars` and supply the runtime values. Configure a private persistent backend and a fixed execution identity, account and region in the root. Follow the [lifecycle instructions](../../tests/lifecycle/README.md) and check every saved plan against the frozen inputs before applying. These commands are for authorized tests only. Cleanup applies a reviewed destroy plan.
 
-```shell
+```bash
 terraform init
-check_plan() {
-  terraform show -json "$2" | jq -e --arg stage "$1" \
-    --arg address module.remediation.volcenginecc_vpc_eip.eip \
-    --arg target "$target_resource_id" --arg eip_id "$3" -f plan-contract.jq
-}
-terraform plan -var='deployment_phase=allocate' -out=allocate.tfplan &&
-  check_plan allocate allocate.tfplan "" && terraform apply allocate.tfplan
-expected_eip_id=$(terraform output -raw eip_id)
-terraform plan -var='deployment_phase=bind' -out=bind.tfplan &&
-  check_plan bind bind.tfplan "$expected_eip_id" && terraform apply bind.tfplan
-terraform plan -var='deployment_phase=bind'
-terraform plan -destroy -var='deployment_phase=bind' -out=cleanup.tfplan &&
-  check_plan cleanup cleanup.tfplan "$expected_eip_id" && terraform apply cleanup.tfplan
+terraform plan -out=allocate.tfplan
+terraform apply allocate.tfplan
+terraform plan -var=deployment_phase=bind -out=bind.tfplan
+terraform apply bind.tfplan
+terraform plan -var=deployment_phase=bind -detailed-exitcode
+terraform plan -destroy -var=deployment_phase=bind -out=cleanup.tfplan
+terraform apply cleanup.tfplan
 ```
-The first plan may create one unbound EIP. The binding plan may only update that recorded EIP in place. Expect no changes on the final normal Plan. The last two commands preview and execute a destroy limited to this EIP. See `../../tests/lifecycle/README.md` for plan checks.
+
+Record every allocation ID after the first apply, then run bind. Keep the configuration at `bind` after success. A normal second plan must report no changes (exit code 0). Cleanup only deletes the reviewed EIPs in this stack.
 
 ## 3. Requirements
 
 | Name | Version |
 | --- | --- |
-| Terraform | >= 1.5.7 (run and validate with 1.5.7) |
-| volcengine/volcenginecc | = 0.0.83 |
+| Terraform | `1.5.7` (execution version) |
+| volcengine/volcenginecc | `= 0.0.84` |
 
 ## 4. Providers
 
 | Name | Source |
 | --- | --- |
-| `volcenginecc` | `volcengine/volcenginecc` |
+| volcenginecc | volcengine/volcenginecc |
 
 ## 5. Resources
 
 | Name | Description |
 | --- | --- |
-| `module.remediation` | Calls the local root module to allocate and bind the EIP. |
+| `module.remediation` | Allocates EIPs and then binds them to the verified endpoints. |
 
 ## 6. Inputs
 
 | Name | Description |
 | --- | --- |
-| `region` | Region of the existing ECS. |
-| `remediation_strategy` | Fixed remediation strategy. |
-| `deployment_phase` | Required. Run `allocate`, then set `bind` after State is saved. |
-| `target_resource_id` | Required. Existing ECS ID; keep it fixed for the stack. |
-| `bandwidth_mbps` | Required. Integer: 1–500 for bandwidth or 1–200 for traffic. |
-| `billing_mode` | Required. `pay_by_bandwidth` or `pay_by_traffic`. |
-| `project_name` | Required. Verified project name; changes can cause replacement. |
-| `eip_name` | Optional. Omit to use the cloud-assigned name. |
-| `tags` | Optional. Tag keys cannot use `volc:` or `sys:` prefixes. |
+| `region` | Provider region; match the existing ECS. |
+| `deployment_phase` | Start with `allocate`; use `bind` only after all allocation IDs are in the same State. |
+| `target_resource_id` | Existing ECS ID. |
+| `binding_targets` | Frozen endpoint map with `instance_type`, `instance_id` and `private_ip_address`. EcsInstance must match the ECS ID; verify ENI ownership externally. |
+| `bandwidth_mbps` | Integer, 1–500 for bandwidth billing or 1–200 for traffic billing. |
+| `billing_mode` | `pay_by_bandwidth` or `pay_by_traffic`. |
+| `project_name` | Verified EIP project in the deployment account. |
+| `remediation_strategy` | The only allowed strategy. |
+| `eip_name` | Optional EIP name; omit for the service default. |
+| `tags` | Optional labels; reserved prefixes such as `volc:` and `sys:` are rejected. |
 
 ## 7. Outputs
 
 | Name | Description |
 | --- | --- |
 | `target_resource_id` | Original ECS ID. |
-| `selected_strategy` | Fixed remediation strategy. |
-| `eip_id` | Allocation ID reported by the provider. |
-| `eip_address` | Public IPv4 reported by the provider. |
-| `bound_instance_id` | Instance ID when the provider reports `Attached`; otherwise null. |
+| `selected_strategy` | Always `create_and_bind`. |
+| `eip_ids` | New allocation IDs by endpoint key. |
+| `eip_addresses` | New public IPv4 addresses by endpoint key. |
+| `binding_results` | Provider State reports target type, target ID, private IPv4 and EIP status; fields can be null until binding. Confirm via live read-back. |
 
 ## 8. Example
 
-Complete exposes name and tags and supports either pay-as-you-go billing mode.
+Deduplicate relationship IDs and provide one free endpoint for a verified count of one. Skip a new Deploy at two or more; test an empty map only in a fresh test stack. After a binding failure, continue at `bind` with the same State and map; do not allocate again.
 
 ## 9. Notes
 
-Supply credentials via provider environment variables or a profile. Cleanup unbinds and releases only this EIP; the ECS, VPC, subnet, disks and security groups are kept. Cloud validation is pending.On binding failure, keep the original State and verify the allocation ID, cloud status and target. Generate a fresh plan and confirm an update to that EIP only. Stop if the recorded allocation or its status is uncertain.
+Use a managed identity or inject credentials through the provider's environment variables. Retain the original endpoints and State; repeatability requires a no-change second plan. Cleanup detaches and releases only this stack's EIPs and preserves the original ECS, EIPs and network.

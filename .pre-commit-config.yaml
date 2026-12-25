@@ -1,0 +1,13 @@
+repos:
+  - repo: local
+    hooks:
+      - id: terraform-fmt
+        name: Terraform format check
+        language: system
+        entry: terraform fmt -check -recursive
+        pass_filenames: false
+      - id: repository-checks
+        name: Repository and README checks
+        language: system
+        entry: python3 tests/check-layout.py
+        pass_filenames: false

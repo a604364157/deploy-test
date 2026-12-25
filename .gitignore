@@ -1,8 +1,8 @@
 .terraform/
 .terraform.lock.hcl
+.terraform.tfstate.lock.info
 *.tfstate*
 *.tfplan
-.terraform.tfstate.lock.info
 crash.log
 crash.*.log
 override.tf
@@ -11,5 +11,10 @@ override.tf.json
 *_override.tf.json
 *.tfvars
 *.tfvars.json
-!terraform.tfvars.example
+*.receipt.json
 *.plan.json
+*.capture.json
+*.eip-ids.json
+*.backend.hcl
+.env*
+__pycache__/

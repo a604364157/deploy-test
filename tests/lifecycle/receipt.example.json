@@ -1,0 +1,25 @@
+{
+  "state_verified": false,
+  "phase": "allocate",
+  "state_phase": "allocate",
+  "initial_distinct_eip_count": 1,
+  "allow_new_allocations": false,
+  "allocation_ids": {},
+  "inputs": {
+    "region": "REPLACE",
+    "target_resource_id": "i-REPLACE",
+    "binding_targets": {
+      "secondary": {
+        "instance_type": "NetworkInterface",
+        "instance_id": "eni-REPLACE",
+        "private_ip_address": "192.0.2.11"
+      }
+    },
+    "remediation_strategy": "create_and_bind",
+    "bandwidth_mbps": 1,
+    "billing_mode": "pay_by_traffic",
+    "project_name": "REPLACE",
+    "eip_name": "ecs-eip-test",
+    "tags": { "purpose": "remediation-test" }
+  }
+}

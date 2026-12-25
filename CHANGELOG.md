@@ -2,6 +2,7 @@
 
 ## Unreleased
 
-- Add the fixed `create_and_bind` strategy for an existing ECS instance, using native EIP allocation followed by an in-place binding update in the same State.
-- Add basic and complete examples, a lifecycle fixture and saved-plan checks. Cloud lifecycle and Config / InfraManager integration remain unverified.
-- Default direct root deployment to the BOE Cloud Control endpoint. Examples explicitly use the provider's endpoint selection.
+- Add S01 `create_and_bind` for an existing ECS, using one frozen map of distinct private IPv4 endpoints.
+- Separate allocation and binding into two stages in the same State so a binding retry can reuse the original EIPs.
+- Add basic and complete roots, a plan review tool, and a lifecycle fixture for cloud read-back, Config reassessment, retry and cleanup.
+- Pin VolcengineCC 0.0.84 and use Terraform 1.5.7 for execution. No cloud deployment or Registry release has been performed.

@@ -1,81 +1,90 @@
 # terraform-volcenginecc-ecs-instance-eip-binding
 
-为已有 ECS 分配一个普通公网 IP，并在同一 State 中将它绑定到主网卡的主私网 IPv4。
+为原 ECS 实例补足 EIP 的 Terraform 模块。
 
 ## 1. 概述（Overview）
 
-为已有 ECS 分配一个普通公网 IP，并在同一 State 中将它绑定到主网卡的主私网 IPv4。
+为已有 ECS 补足至至少两个 EIP。调用方提供原 ECS ID 和经核验的不同私网 IPv4 端点；模块只创建缺少的普通 EIP，并把它们绑定到对应端点，保留原 ECS 和已有 EIP。
 
 ## 2. 用法（Usage）
 
+可从 `examples/basic` 或 `examples/complete` 开始，也可在调用方 root 使用下列本地路径。
+
 ```hcl
 module "remediation" {
-  source = "./path-to-module"
+  source = "../terraform-volcenginecc-ecs-instance-eip-binding"
 
-  region             = var.region
   deployment_phase   = var.deployment_phase
   target_resource_id = var.target_resource_id
+  binding_targets    = var.binding_targets
+  bandwidth_mbps     = var.bandwidth_mbps
+  billing_mode       = var.billing_mode
   project_name       = var.project_name
-  bandwidth_mbps     = 1
-  billing_mode       = "pay_by_traffic"
 }
 ```
-模块配置 Provider，`region` 填原 ECS 地域，省略时读取 `VOLCENGINE_REGION`。直接部署仓库根目录时，Cloud Control 默认走 BOE。设 `cloud_control_endpoint = null` 可交由 Provider 选择端点，也可显式传入其他端点。持久 backend 在部署根目录配置，凭据由运行环境或 `VOLCENGINE_PROFILE` 提供。
+
+在 root 配置 `volcengine/volcenginecc` 0.0.84、与原 ECS 相同的地域和持久 backend。用 `VOLCENGINE_ACCESS_KEY`、`VOLCENGINE_SECRET_KEY` 或受管身份注入凭据。
+
+```hcl
+provider "volcenginecc" {
+  region = var.region
+}
+```
+
+先分配 EIP，再在同一 State 上绑定。两个阶段都要检查保存的 Plan。完整步骤见[生命周期手册](tests/lifecycle/README.md)。
 
 ## 3. 示例（Examples）
 
-- basic：必填参数与两阶段操作。
-- complete：全部参数、失败重试和清理。
-
-两个正式示例固定引用 Registry 候选首版 `1.0.0`。该版本发布后才能直接初始化；发布前请运行 `bash tests/validate.sh`，校验仅在临时副本中切换到本地源码。
+- basic：从 0 个 EIP 补 2 个。
+- complete：从 1 个 EIP 补 1 个，包含重试、跳过新建和清理。
 
 ## 4. 版本要求（Requirements）
 
 | 名称 | 版本 |
 | --- | --- |
-| Terraform | >= 1.5.7（验证及执行固定 1.5.7） |
-| volcengine/volcenginecc | = 0.0.83 |
+| Terraform | `1.5.7` (执行版本) |
+| volcengine/volcenginecc | `= 0.0.84` |
 
-## 5. Providers（Providers）
+## 5. Providers
 
 | 名称 | 来源 |
 | --- | --- |
-| `volcenginecc` | `volcengine/volcenginecc` |
+| volcenginecc | volcengine/volcenginecc |
 
 ## 6. 资源（Resources）
 
 | 模式 | 类型 | 名称 |
 | --- | --- | --- |
-| create_and_bind | resource | [`volcenginecc_vpc_eip.eip`](https://registry.terraform.io/providers/volcengine/volcenginecc/0.0.83/docs/resources/vpc_eip) |
+| managed | [volcenginecc_vpc_eip](https://registry.terraform.io/providers/volcengine/volcenginecc/0.0.84/docs/resources/vpc_eip) | `this` |
 
 ## 7. 输入（Inputs）
 
 | 名称 | 类型 | 默认值 | 创建模式下是否必填 | 说明 |
 | --- | --- | --- | --- | --- |
-| `region` | string | `null` | 否 | 原 ECS 地域；为空时读取 `VOLCENGINE_REGION`。 |
-| `cloud_control_endpoint` | string | `cloudcontrol.cn-guilin-boe.volcengineapi-test.com` | 否 | Cloud Control 端点；为空时由 Provider 选择。 |
-| `remediation_strategy` | string | `create_and_bind` | 否 | 固定修正策略。 |
-| `deployment_phase` | string | — | 是 | 必填。先 `allocate`，保存 State 后改为 `bind`。 |
-| `target_resource_id` | string | — | 是 | 必填。现有 ECS ID；同一栈保持不变。 |
-| `bandwidth_mbps` | number | — | 是 | 必填。整数；按带宽 1–500，按流量 1–200。 |
-| `billing_mode` | string | — | 是 | 必填。`pay_by_bandwidth` 或 `pay_by_traffic`。 |
-| `project_name` | string | — | 是 | 必填。经核实的项目；修改可导致替换。 |
-| `eip_name` | string | `null` | 否 | 可省略。使用云端默认名称。 |
-| `tags` | map(string) | `{}` | 否 | 可省略。标签键不得使用 `volc:` 或 `sys:` 前缀。 |
+| `deployment_phase` | string | — | 是 | 首次使用 `allocate`；同一 State 记录全部 EIP ID 后切换到 `bind`。 |
+| `target_resource_id` | string | — | 是 | 原 ECS 实例 ID。 |
+| `binding_targets` | map(object) | — | 是 | 端点映射：`instance_type`、`instance_id`、`private_ip_address`。EcsInstance 必须指向原 ECS；ENI 归属由调用方核验。 |
+| `bandwidth_mbps` | number | — | 是 | 整数，按带宽计费为 1–500，按流量计费为 1–200。 |
+| `billing_mode` | string | — | 是 | `pay_by_bandwidth` 或 `pay_by_traffic`。 |
+| `project_name` | string | — | 是 | 执行账号内已核验的 EIP 项目。 |
+| `remediation_strategy` | string | `create_and_bind` | 否 | 唯一允许的修正策略。 |
+| `eip_name` | string | `null` | 否 | 可选名称；留空时使用服务默认行为。 |
+| `tags` | map(string) | `{}` | 否 | 可选标签；禁止 `volc:`、`sys:` 等保留前缀。 |
 
 ## 8. 输出（Outputs）
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `target_resource_id` | string | 原 ECS ID。 |
-| `selected_strategy` | string | 固定修正策略。 |
-| `eip_id` | string | Provider 回读的 EIP 分配 ID。 |
-| `eip_address` | string | Provider 回读的公网 IPv4。 |
-| `bound_instance_id` | string | Provider 报告 `Attached` 时的实例 ID，否则为空。 |
+| `selected_strategy` | string | 固定为 `create_and_bind`。 |
+| `eip_ids` | map(string) | 按端点 key 返回新 EIP 的分配 ID。 |
+| `eip_addresses` | map(string) | 按端点 key 返回新 EIP 的公网 IPv4。 |
+| `binding_results` | map(object) | State 中的目标类型、目标 ID、私网 IPv4 和 EIP 状态；绑定前可为空，需以云端查询复核。 |
 
 ## 9. 其他说明（Notes）
 
-- 执行前实时核对账号、地域、项目、原 ECS 和可绑定主私网 IPv4；若已有 EIP，只重新采集复审。模块仅管理新 EIP 与绑定，无需 import。清理不删除原 ECS、VPC、子网、磁盘或安全组。
-- `allocate` 后保存 EIP ID；之后只使用 `bind`，并在同一 State 复用该 ID。执行方必须校验保存计划：绑定只允许就地更新该 EIP，清理只允许删除该 EIP。丢失 State、首次 Apply 结果不明、目标变更或出现替换计划时停止诊断。
-- 不回退到 `allocate`，不因配置合规或停止规则移除原栈。绑定后正常二次 Plan 必须无变化。Config 复审还需确认同一 Relationships 项的 EIP 类型与新 ID。
-- `draft`，仅完成离线检查；单次执行路径 `provider-blocked`，两阶段 Config / InfraManager 接入 `deployment-pending`。真实创建、回读、重试、幂等与清理待验证。
+- 首次用实时核验结果决定缺口：0 个补 2 个、1 个补 1 个、至少 2 个跳过新 Deploy。后续保留原端点映射和同一 State。State 不明或疑有残留时停止并先核对。
+- 原 ECS、网卡、VPC、子网、磁盘、安全组和已有 EIP 由原管理方负责。不创建端口规则，也无需导入。清理只解绑和释放本栈新 EIP。
+- 项目和线路是创建时属性；更换项目、端点、目标或者 key 走独立流程。调用方使用保存的 Plan 与冻结记录检查，禁止在绑定阶段创建、替换或删除 EIP。
+- `DirectMode` 是服务端只写字段，模块省略以使用普通模式；空标签省略，绑定字段和标签的回读及二次 Plan 仍需云端验证。
+- 当前只执行离线检查。Deploy 接入、真实绑定、清理及原 ECS 的多 EIP 关系采集见[验证记录](docs/real-cloud-validation.md)。单有网卡关系不会让本规则通过。

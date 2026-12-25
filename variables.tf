@@ -1,21 +1,5 @@
-variable "region" {
-  description = "Provider region of the target ECS; null uses VOLCENGINE_REGION."
-  type        = string
-  default     = null
-}
-
-variable "cloud_control_endpoint" {
-  description = "Cloud Control endpoint. Defaults to BOE for direct root deployment; null leaves endpoint selection to the provider."
-  type        = string
-  default     = "cloudcontrol.cn-guilin-boe.volcengineapi-test.com"
-  validation {
-    condition     = var.cloud_control_endpoint == null || try(length(trimspace(var.cloud_control_endpoint)) > 0 && trimspace(var.cloud_control_endpoint) == var.cloud_control_endpoint, false)
-    error_message = "cloud_control_endpoint must be null or a nonempty endpoint without surrounding whitespace."
-  }
-}
-
 variable "remediation_strategy" {
-  description = "Fixed remediation strategy; only create_and_bind is allowed."
+  description = "Fixed remediation strategy. Only create_and_bind is supported."
   type        = string
   default     = "create_and_bind"
   nullable    = false
@@ -26,7 +10,7 @@ variable "remediation_strategy" {
 }
 
 variable "deployment_phase" {
-  description = "Execution step of create_and_bind. Use allocate once, then bind in the same State. Never restart allocate after the EIP is recorded."
+  description = "Execution stage of the same strategy: allocate first, then bind in the same State. Keep bind after success."
   type        = string
   nullable    = false
   validation {
@@ -36,27 +20,54 @@ variable "deployment_phase" {
 }
 
 variable "target_resource_id" {
-  description = "Original ECS ID. The caller keeps this ID fixed for the lifetime of the stack."
+  description = "ID of the existing ECS instance, verified by the caller."
   type        = string
   nullable    = false
   validation {
-    condition     = can(regex("^i-[A-Za-z0-9]+$", var.target_resource_id))
-    error_message = "target_resource_id must be a nonempty ECS instance ID beginning with i-."
+    condition     = can(regex("^i-[a-zA-Z0-9]+$", var.target_resource_id))
+    error_message = "target_resource_id must be a nonempty ECS instance ID starting with i-."
+  }
+}
+
+variable "binding_targets" {
+  description = "Frozen endpoint map sized to the initial verified shortfall (zero, one or two). Retain the same keys and values on retries."
+  type = map(object({
+    instance_type      = string
+    instance_id        = string
+    private_ip_address = string
+  }))
+  nullable = false
+  validation {
+    condition = length(var.binding_targets) <= 2 && alltrue([
+      for key, target in var.binding_targets : try(
+        can(regex("^[a-z][a-z0-9_-]{0,63}$", key)) &&
+        contains(["EcsInstance", "NetworkInterface"], target.instance_type) &&
+        can(regex(target.instance_type == "EcsInstance" ? "^i-[a-zA-Z0-9]+$" : "^eni-[a-zA-Z0-9]+$", target.instance_id)) &&
+        can(regex("^([0-9]{1,3}\\.){3}[0-9]{1,3}$", target.private_ip_address)) &&
+        cidrhost("${target.private_ip_address}/32", 0) == target.private_ip_address,
+        false
+      )
+    ])
+    error_message = "Provide at most two stable endpoint keys with valid instance types, IDs and canonical IPv4 addresses."
+  }
+  validation {
+    condition     = try(length(toset([for target in var.binding_targets : target.private_ip_address])) == length(var.binding_targets), false)
+    error_message = "Each binding target must use a different private IPv4 address."
   }
 }
 
 variable "bandwidth_mbps" {
-  description = "Integer bandwidth in Mbps: 1–500 for pay_by_bandwidth or 1–200 for pay_by_traffic."
+  description = "Integer EIP bandwidth in Mbps: 1–500 by bandwidth or 1–200 by traffic."
   type        = number
   nullable    = false
   validation {
-    condition     = var.bandwidth_mbps >= 1 && var.bandwidth_mbps <= 500 && floor(var.bandwidth_mbps) == var.bandwidth_mbps
+    condition     = floor(var.bandwidth_mbps) == var.bandwidth_mbps && var.bandwidth_mbps >= 1 && var.bandwidth_mbps <= 500
     error_message = "bandwidth_mbps must be an integer between 1 and 500."
   }
 }
 
 variable "billing_mode" {
-  description = "Pay-as-you-go billing: pay_by_bandwidth or pay_by_traffic."
+  description = "On-demand billing: pay_by_bandwidth or pay_by_traffic."
   type        = string
   nullable    = false
   validation {
@@ -66,36 +77,37 @@ variable "billing_mode" {
 }
 
 variable "project_name" {
-  description = "Verified project name. Changing the project can replace the EIP; the caller rejects replacement."
+  description = "Existing EIP project name, verified against the target and deployment identity before allocation."
   type        = string
   nullable    = false
   validation {
-    condition     = length(var.project_name) > 0 && trimspace(var.project_name) == var.project_name
-    error_message = "project_name must be nonempty with no surrounding spaces."
+    condition     = trimspace(var.project_name) != "" && var.project_name == trimspace(var.project_name)
+    error_message = "project_name must be nonempty without surrounding whitespace."
   }
 }
 
 variable "eip_name" {
-  description = "Optional EIP name. Omit it for the cloud default; otherwise use a letter or Chinese character first, followed by letters, digits, Chinese characters, periods, underscores or hyphens."
+  description = "Optional EIP name; omit to use the service default. Names are not deduplication keys."
   type        = string
   default     = null
   validation {
-    condition     = var.eip_name == null || can(regex("^[A-Za-z\\p{Han}][A-Za-z0-9\\p{Han}._-]{0,127}$", var.eip_name))
-    error_message = "eip_name must be null or meet the documented name restrictions."
+    condition     = var.eip_name == null ? true : can(regex("^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]{0,127}$", var.eip_name))
+    error_message = "eip_name must contain 1–128 supported characters and start with a letter or number."
   }
 }
 
 variable "tags" {
-  description = "Optional EIP tags; do not use volc: or sys: reserved prefixes."
+  description = "Optional tags for newly allocated EIPs. Reserved key prefixes are rejected."
   type        = map(string)
   default     = {}
   nullable    = false
   validation {
-    condition = alltrue([for key, value in var.tags :
-      length(trimspace(key)) > 0 && length(key) <= 128 &&
-      !startswith(lower(key), "volc:") && !startswith(lower(key), "sys:") &&
-      try(length(value) <= 256, false)
+    condition = length(var.tags) <= 20 && alltrue([
+      for key, value in var.tags :
+      try(length(key) >= 1 && length(key) <= 128 && trimspace(key) == key &&
+        length(value) <= 256 &&
+      !can(regex("^(volc|sys|aws):", lower(key))), false)
     ])
-    error_message = "Tags require nonblank keys up to 128 characters, no reserved prefixes, and non-null values up to 256 characters."
+    error_message = "Provide at most 20 tags, with nonblank keys up to 128 characters, values up to 256 characters and no reserved prefix."
   }
 }
