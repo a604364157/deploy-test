@@ -41,7 +41,7 @@ terraform destroy
 
 | Name | Description |
 |---|---|
-| `region` | Provider region configured by the caller. |
+| `region` | Provider region; defaults to `cn-guilin-boe`. |
 | `target_resource_id` | Original Config audit identifier. |
 | `target_user_name` | Verified IAM UserName in the target account. |
 | `existing_policy_name` | Name of the existing policy. |

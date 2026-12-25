@@ -45,7 +45,8 @@ terraform destroy
 
 | Name | Description |
 |---|---|
-| `region` | Provider region configured by the caller. |
+| `region` | Provider region; defaults to `cn-guilin-boe`. |
+| `cloud_control_endpoint` | InfraManager input; defaults to `cloudcontrol.cn-guilin-boe.volcengineapi-test.com`. The legacy IAM Provider does not use it for IAM calls. |
 | `remediation_strategy` | Explicitly select one of the two modes. |
 | `target_resource_id` | Original Config audit identifier. |
 | `target_user_name` | Verified IAM UserName in the target account. |

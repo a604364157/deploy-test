@@ -1,6 +1,7 @@
 variable "region" {
   description = "Provider region configured by the caller."
   type        = string
+  default     = "cn-guilin-boe"
   nullable    = false
 }
 

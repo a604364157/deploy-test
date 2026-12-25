@@ -45,7 +45,8 @@ terraform destroy
 
 | 名称 | 说明 |
 |---|---|
-| `region` | 调用方配置的地域。 |
+| `region` | Provider 地域，默认 `cn-guilin-boe`。 |
+| `cloud_control_endpoint` | InfraManager 入参，默认 `cloudcontrol.cn-guilin-boe.volcengineapi-test.com`。旧版 IAM Provider 直调 IAM，不使用这个参数。 |
 | `remediation_strategy` | 两种方式显式选一，无默认值。 |
 | `target_resource_id` | 原审计标识。 |
 | `target_user_name` | 同账号下已核验的 IAM UserName。 |

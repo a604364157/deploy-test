@@ -41,7 +41,7 @@ terraform destroy
 
 | 名称 | 说明 |
 |---|---|
-| `region` | 调用方配置的地域。 |
+| `region` | Provider 地域，默认 `cn-guilin-boe`。 |
 | `target_resource_id` | 原审计标识。 |
 | `target_user_name` | 同账号下已核验的 IAM UserName。 |
 | `existing_policy_name` | 客户选定的已有策略名。 |

@@ -33,6 +33,7 @@ deploy := [{
 		{"key": "target_resource_id", "value": resource_id},
 		{"key": "target_user_name", "value": user_name},
 		{"key": "region", "value": region},
+		{"key": "cloud_control_endpoint", "value": "cloudcontrol.cn-guilin-boe.volcengineapi-test.com"},
 		{"key": "remediation_strategy", "value": "create_and_attach"},
 		{"key": "custom_policy_name", "value": policy_name},
 		{"key": "custom_policy_document", "value": policy_document},
@@ -81,4 +82,4 @@ provider_region(item) := region if {
 	region := item.Region
 	is_string(region)
 	regex.match(`^[a-z]{2}-[a-z0-9]+(-[a-z0-9]+)*$`, region)
-} else := "cn-beijing"
+} else := "cn-guilin-boe"
