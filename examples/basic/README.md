@@ -6,6 +6,8 @@ This example selects the existing policy mode and requires a verified IAM user a
 
 ## 2. Usage
 
+Copy this directory by itself; initialization only needs the pinned provider. For an existing stack, keep the same state and inputs. The upgrade plan should move the attachment address without recreating it.
+
 In this directory, set the verified audit ID and username, Provider region, and existing policy name and type. Configure runtime credentials and persistent State in the calling root. Before applying, review that the plan adds only the attachment.
 
 Use an authorized environment. The normal Plan after Apply should show no changes. Run Destroy only when you intend to clean up the resources managed by this stack.
@@ -35,7 +37,7 @@ terraform destroy
 
 | Name | Description |
 |---|---|
-| `module.remediation` | Existing policy mode |
+| `volcengine_iam_user_policy_attachment.target` | Direct attachment of an existing policy |
 
 ## 6. Inputs
 

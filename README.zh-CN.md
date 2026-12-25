@@ -32,7 +32,7 @@ provider "volcengine" {
 - basic：已有策略方式。
 - complete：两种入口和各自的参数示例。
 
-InfraManager 的 `config_file_path` 请设为 `/examples/complete`。该目录支持两种修正方式，初始化时需要能下载固定在 GitHub 提交上的 Module。
+InfraManager 的 `config_file_path` 请设为 `/examples/complete`。两个示例都可单独作为模板，不需要二次下载模块；执行环境仍须能安装固定版本的 Provider。已有栈复用同一份 State，`moved` 块将原子模块资源迁至新地址。
 
 ## 4. 版本要求（Requirements）
 

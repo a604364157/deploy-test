@@ -6,6 +6,8 @@
 
 ## 2. 用法
 
+可单独复制本目录；初始化只需安装指定 Provider。旧栈沿用原 State 和参数，升级 Plan 应只移动绑定地址，不应重建绑定。
+
 在本目录填入已核对的审计标识、用户名、地域和已有策略的名称与类型。将运行凭据及持久 State 配置在调用方。Apply 前先核对 Plan 中只有本次绑定。
 
 在已授权的环境执行。Apply 后第二次正常 Plan 应无变化；只有明确要清理本栈对象时才执行 Destroy。
@@ -35,7 +37,7 @@ terraform destroy
 
 | 名称 | 说明 |
 |---|---|
-| `module.remediation` | 已有策略模式 |
+| `volcengine_iam_user_policy_attachment.target` | 将已有策略直接绑定到原用户 |
 
 ## 6. 输入
 

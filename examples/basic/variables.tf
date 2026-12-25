@@ -6,25 +6,35 @@ variable "region" {
 }
 
 variable "target_resource_id" {
-  description = "Runtime input passed to the remediation module."
+  description = "Original Config audit identifier, not the Provider import ID."
   type        = string
   nullable    = false
+
+  validation {
+    condition     = trimspace(var.target_resource_id) != ""
+    error_message = "target_resource_id must not be blank."
+  }
 }
 
 variable "target_user_name" {
-  description = "Runtime input passed to the remediation module."
+  description = "Verified account-local UserName; do not supply the numeric UserId."
   type        = string
   nullable    = false
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.@-]{1,64}$", var.target_user_name))
+    error_message = "target_user_name must contain 1 to 64 valid IAM username characters."
+  }
 }
 
 variable "existing_policy_name" {
-  description = "Runtime input passed to the remediation module."
+  description = "Name of the customer-selected existing policy."
   type        = string
   default     = null
 }
 
 variable "existing_policy_type" {
-  description = "Runtime input passed to the remediation module."
+  description = "Type of the existing policy: System or Custom."
   type        = string
   default     = null
 }

@@ -2,13 +2,13 @@
 
 ## 1. Overview
 
-This example uses one module to select an existing policy or request creation and attachment of a custom policy. Both modes attach to the existing user without taking ownership of it.
+This standalone template attaches an existing policy or creates and attaches a custom policy. Both modes attach to the existing user without taking ownership of it.
 
 ## 2. Usage
 
 In this directory, set the verified audit ID and username, Provider region and inputs for the selected mode. Configure runtime credentials and persistent State in the calling root. Before applying, review that the plan only adds the attachment and, when requested, the new policy.
 
-You can copy this directory by itself. `terraform init` downloads the module from a pinned public GitHub commit. Switch to the versioned Registry source after the Registry release is available.
+Copy this directory by itself. Initialization only needs the pinned provider; no child modules are used. For an existing stack, keep the same state and inputs. The upgrade plan should move addresses without recreating the policy or attachment.
 
 Copy either `.tfvars.example` to `terraform.tfvars` and fill in the values. Creation requires a full `custom_policy_document`. See [State and cleanup](../../docs/ownership.md).
 
@@ -39,7 +39,8 @@ terraform destroy
 
 | Name | Description |
 |---|---|
-| `module.remediation` | Both selectable modes |
+| `volcengine_iam_user_policy_attachment.target` | Direct user binding in either mode |
+| `volcengine_iam_policy.custom[0]` | New policy in `create_and_attach` only |
 
 ## 6. Inputs
 

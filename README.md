@@ -32,7 +32,7 @@ provider "volcengine" {
 - basic: Existing policy mode.
 - complete: Both modes and their respective inputs.
 
-Use `/examples/complete` for the InfraManager `config_file_path`. It supports both modes and requires access to the pinned GitHub module during initialization.
+Use `/examples/complete` for the InfraManager `config_file_path`. Both examples are standalone templates. Initialization requires the pinned provider but no child module download. Reuse the same state for existing stacks; `moved` blocks map the old module addresses to the new root addresses.
 
 ## 4. Requirements
 

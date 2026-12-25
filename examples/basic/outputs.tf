@@ -1,9 +1,14 @@
 output "remediation_strategy" {
-  description = "Selected remediation strategy."
-  value       = module.remediation.remediation_strategy
+  value       = "attach_existing"
+  description = "This example attaches an existing policy."
 }
 
 output "attachment_result" {
-  description = "Managed attachment identity returned by the Provider."
-  value       = module.remediation.attachment_result
+  value = {
+    user_name     = volcengine_iam_user_policy_attachment.target.user_name
+    policy_name   = volcengine_iam_user_policy_attachment.target.policy_name
+    policy_type   = volcengine_iam_user_policy_attachment.target.policy_type
+    attachment_id = volcengine_iam_user_policy_attachment.target.id
+  }
+  description = "Managed direct IAM attachment. This does not report Config audit status."
 }

@@ -2,13 +2,13 @@
 
 ## 1. 概述
 
-此示例通过同一个模块选择绑定已有策略，或使用客户权限 JSON 新建 Custom 策略后绑定。两个方式都直接绑定原用户，无需接管。
+此独立模板支持绑定已有策略，或使用客户权限 JSON 新建 Custom 策略后绑定。两种方式都直接绑定原用户，无需接管。
 
 ## 2. 用法
 
 在本目录填入已核对的审计标识及用户名、Provider 地域和选中方式的参数。将运行凭据及持久 State 配置在调用方。Apply 前先核对 Plan 中只有本次绑定和可选的新建策略。
 
-可单独复制本目录。`terraform init` 从公开 GitHub 仓库下载指定提交的 Module。Registry 正式版本可下载后，再切换到固定版本的 Registry 地址。
+可单独复制本目录。初始化只需安装指定 Provider，无子模块依赖。旧栈沿用原 State 和参数；升级 Plan 应显示地址迁移，不应为此重建策略或绑定。
 
 任选一个 `.tfvars.example` 复制为 `terraform.tfvars`，填入实参。新建方式需要填写完整 `custom_policy_document`。参阅 [State 与退出说明](../../docs/ownership.md)。
 
@@ -39,7 +39,8 @@ terraform destroy
 
 | 名称 | 说明 |
 |---|---|
-| `module.remediation` | 可选两种模式 |
+| `volcengine_iam_user_policy_attachment.target` | 两种方式均直接绑定原用户 |
+| `volcengine_iam_policy.custom[0]` | 仅在 `create_and_attach` 方式下新建 |
 
 ## 6. 输入
 

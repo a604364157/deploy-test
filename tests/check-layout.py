@@ -11,13 +11,12 @@ for sub in (".", "examples/basic", "examples/complete", "tests/lifecycle"):
     assert 'version = "= 0.0.196"' in versions
     assert 'source  = "volcengine/volcengine"' in versions
     main = (path / "main.tf").read_text()
-    if sub == "examples/complete":
-        assert re.search(
-            r'^\s*source\s*=\s*"git::https://github\.com/a604364157/deploy-test\.git\?ref=[0-9a-f]{40}"\s*$',
-            main, re.M,
-        )
-        assert not re.search(r'^\s*(?:resource\s+"|version\s*=)', main, re.M)
-    elif sub != ".":
+    if sub.startswith("examples/"):
+        for config in path.glob("*.tf"):
+            assert not re.search(r'^\s*module\s+"', config.read_text(), re.M), config
+        if sub == "examples/complete":
+            assert main == (root / "main.tf").read_text(), "sync complete IAM resources with root"
+    elif sub == "tests/lifecycle":
         assert re.search(r'^\s*source\s*=\s*"\.\./\.\."\s*$', main, re.M)
         assert not re.search(r"^\s*version\s*=", main, re.M)
     if sub == "tests/lifecycle":
